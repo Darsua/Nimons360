@@ -32,10 +32,8 @@ class MainActivity : AppCompatActivity() {
     @Inject lateinit var networkObserver: NetworkObserver
     @Inject lateinit var tokenManager: TokenManager
 
-    // Destinations that should hide the bottom nav and FAB
-    private val authDestinations = setOf(R.id.loginFragment)
-    // Destinations that should hide the FAB but show bottom nav
-    private val noFabDestinations = setOf(R.id.profileFragment)
+    // Destinations where all chrome (bottom nav + FAB) is hidden
+    private val noNavDestinations = setOf(R.id.loginFragment, R.id.profileFragment)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,20 +63,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         navController.addOnDestinationChangedListener { _, destination, _ ->
-            when (destination.id) {
-                in authDestinations -> {
-                    binding.bottomNavigation.visibility = View.GONE
-                    binding.fabCreateFamily.visibility = View.GONE
-                }
-                in noFabDestinations -> {
-                    binding.bottomNavigation.visibility = View.VISIBLE
-                    binding.fabCreateFamily.visibility = View.GONE
-                }
-                else -> {
-                    binding.bottomNavigation.visibility = View.VISIBLE
-                    binding.fabCreateFamily.visibility = View.VISIBLE
-                }
-            }
+            val hideNav = destination.id in noNavDestinations
+            binding.bottomNavigation.visibility = if (hideNav) View.GONE else View.VISIBLE
+            binding.fabCreateFamily.visibility = if (hideNav) View.GONE else View.VISIBLE
         }
 
         // On a fresh start (not config-change restore), skip login if already authenticated

@@ -18,8 +18,8 @@
             app:title="@string/app_name"
             app:titleTextAppearance="?attr/textAppearanceTitleLarge">
 
-            <ImageView
-                android:id="@+id/iv_avatar"
+            <TextView
+                android:id="@+id/tv_avatar"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
                 android:layout_gravity="end"
@@ -29,9 +29,11 @@
                 android:contentDescription="@string/profile"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
-                android:padding="4dp"
-                android:transitionName="@string/profile_shared_element"
-                android:src="@drawable/ic_person" />
+                android:gravity="center"
+                android:textColor="@color/white"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:transitionName="@string/profile_shared_element" />
         </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
 

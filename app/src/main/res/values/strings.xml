@@ -29,4 +29,11 @@
     <string name="edit_profile">Edit profile picture</string>
     <string name="app_version">Version %1$s</string>
     <string name="profile_shared_element">profile_shared_element</string>
+    <string name="edit_name">Edit Name</string>
+    <string name="display_name">Display Name</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="retry">Retry</string>
+    <string name="name_required">Name cannot be empty</string>
+    <string name="sign_out_confirm_message">Are you sure you want to sign out?</string>
 </resources>
