@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Nimons360</string>
+    <string name="tagline">Stay connected with your family</string>
+
+    <!-- Auth -->
+    <string name="sign_in">Sign In</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="email_address">Email address</string>
+    <string name="password">Password</string>
+
+    <!-- Bottom Nav -->
+    <string name="home">Home</string>
+    <string name="map">Map</string>
+    <string name="families">Families</string>
+    <string name="profile">Profile</string>
+
+    <!-- Home -->
+    <string name="my_families">My Families</string>
+    <string name="discover_families">Discover Families</string>
+
+    <!-- Map -->
+    <string name="search_location_or_member">Search location or member…</string>
+    <string name="recenter_map">Re-center map</string>
+
+    <!-- Families / Create -->
+    <string name="create_family">Create Family</string>
+
+    <!-- Profile -->
+    <string name="edit_profile">Edit profile picture</string>
+    <string name="app_version">Version %1$s</string>
+</resources>

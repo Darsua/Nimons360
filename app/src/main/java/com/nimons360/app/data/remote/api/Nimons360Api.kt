@@ -1,0 +1,54 @@
+package com.nimons360.app.data.remote.api
+
+import com.nimons360.app.data.remote.dto.ApiWrapper
+import com.nimons360.app.data.remote.dto.CreateFamilyRequest
+import com.nimons360.app.data.remote.dto.DiscoverFamilyDto
+import com.nimons360.app.data.remote.dto.FamilyDetailDto
+import com.nimons360.app.data.remote.dto.FamilyDto
+import com.nimons360.app.data.remote.dto.JoinFamilyRequest
+import com.nimons360.app.data.remote.dto.JoinFamilyResponse
+import com.nimons360.app.data.remote.dto.LeaveFamilyRequest
+import com.nimons360.app.data.remote.dto.LeaveFamilyResponse
+import com.nimons360.app.data.remote.dto.LoginRequest
+import com.nimons360.app.data.remote.dto.LoginResponse
+import com.nimons360.app.data.remote.dto.MyFamilyDto
+import com.nimons360.app.data.remote.dto.UpdateNameRequest
+import com.nimons360.app.data.remote.dto.UserResponse
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.Path
+
+interface Nimons360Api {
+
+    @POST("api/login")
+    suspend fun login(@Body request: LoginRequest): ApiWrapper<LoginResponse>
+
+    @GET("api/me")
+    suspend fun getMe(): ApiWrapper<UserResponse>
+
+    @PATCH("api/me")
+    suspend fun updateMe(@Body request: UpdateNameRequest): ApiWrapper<UserResponse>
+
+    @GET("api/families")
+    suspend fun getAllFamilies(): ApiWrapper<List<FamilyDto>>
+
+    @GET("api/me/families")
+    suspend fun getMyFamilies(): ApiWrapper<List<MyFamilyDto>>
+
+    @GET("api/families/discover")
+    suspend fun discoverFamilies(): ApiWrapper<List<DiscoverFamilyDto>>
+
+    @GET("api/families/{familyId}")
+    suspend fun getFamilyDetail(@Path("familyId") familyId: Int): ApiWrapper<FamilyDetailDto>
+
+    @POST("api/families")
+    suspend fun createFamily(@Body request: CreateFamilyRequest): ApiWrapper<FamilyDetailDto>
+
+    @POST("api/families/join")
+    suspend fun joinFamily(@Body request: JoinFamilyRequest): ApiWrapper<JoinFamilyResponse>
+
+    @POST("api/families/leave")
+    suspend fun leaveFamily(@Body request: LeaveFamilyRequest): ApiWrapper<LeaveFamilyResponse>
+}

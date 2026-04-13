@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/loginFragment">
+
+    <fragment
+        android:id="@+id/loginFragment"
+        android:name="com.nimons360.app.ui.auth.LoginFragment"
+        android:label="Login" />
+
+    <fragment
+        android:id="@+id/homeFragment"
+        android:name="com.nimons360.app.ui.home.HomeFragment"
+        android:label="Home" />
+
+    <fragment
+        android:id="@+id/mapFragment"
+        android:name="com.nimons360.app.ui.map.MapFragment"
+        android:label="Map" />
+
+    <fragment
+        android:id="@+id/familiesFragment"
+        android:name="com.nimons360.app.ui.families.FamiliesFragment"
+        android:label="Families" />
+
+    <fragment
+        android:id="@+id/profileFragment"
+        android:name="com.nimons360.app.ui.profile.ProfileFragment"
+        android:label="Profile" />
+
+    <fragment
+        android:id="@+id/familyDetailFragment"
+        android:name="com.nimons360.app.ui.family_detail.FamilyDetailFragment"
+        android:label="Family Detail">
+        <argument
+            android:name="familyId"
+            app:argType="integer" />
+        <argument
+            android:name="familyName"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/createFamilyFragment"
+        android:name="com.nimons360.app.ui.create_family.CreateFamilyFragment"
+        android:label="Create Family" />
+
+</navigation>
