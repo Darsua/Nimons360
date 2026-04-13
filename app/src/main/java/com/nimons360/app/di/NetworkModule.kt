@@ -1,5 +1,6 @@
 package com.nimons360.app.di
 
+import com.nimons360.app.BuildConfig
 import com.nimons360.app.data.remote.api.Nimons360Api
 import com.nimons360.app.util.AuthInterceptor
 import com.nimons360.app.util.Constants
@@ -31,13 +32,20 @@ object NetworkModule {
     fun provideOkHttpClient(
         authInterceptor: AuthInterceptor,
         tokenExpiredInterceptor: TokenExpiredInterceptor
-    ): OkHttpClient = OkHttpClient.Builder()
-        .addInterceptor(authInterceptor)
-        .addInterceptor(tokenExpiredInterceptor)
-        .addInterceptor(HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
-        })
-        .build()
+    ): OkHttpClient {
+        val builder = OkHttpClient.Builder()
+            .addInterceptor(authInterceptor)
+            .addInterceptor(tokenExpiredInterceptor)
+
+        if (BuildConfig.DEBUG) {
+            builder.addInterceptor(HttpLoggingInterceptor().apply {
+                level = HttpLoggingInterceptor.Level.BODY
+                redactHeader("Authorization")
+            })
+        }
+
+        return builder.build()
+    }
 
     @Provides
     @Singleton
