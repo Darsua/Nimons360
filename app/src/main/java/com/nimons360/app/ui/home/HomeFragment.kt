@@ -5,6 +5,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
+import androidx.navigation.fragment.FragmentNavigatorExtras
+import androidx.navigation.fragment.findNavController
+import com.nimons360.app.R
 import com.nimons360.app.databinding.FragmentHomeBinding
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -25,6 +28,12 @@ class HomeFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.ivAvatar.setOnClickListener {
+            val extras = FragmentNavigatorExtras(
+                binding.ivAvatar to getString(R.string.profile_shared_element)
+            )
+            findNavController().navigate(R.id.profileFragment, null, null, extras)
+        }
         // TODO 3: wire up HomeViewModel, My Families & Discover lists
     }
 

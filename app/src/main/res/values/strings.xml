@@ -28,4 +28,5 @@
     <!-- Profile -->
     <string name="edit_profile">Edit profile picture</string>
     <string name="app_version">Version %1$s</string>
+    <string name="profile_shared_element">profile_shared_element</string>
 </resources>

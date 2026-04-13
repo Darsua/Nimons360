@@ -48,12 +48,12 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        setupNavigation()
+        setupNavigation(savedInstanceState == null)
         observeSessionEvents()
         observeNetworkStatus()
     }
 
-    private fun setupNavigation() {
+    private fun setupNavigation(isFirstStart: Boolean) {
         val navHostFragment = supportFragmentManager
             .findFragmentById(R.id.nav_host_fragment) as NavHostFragment
         navController = navHostFragment.navController
@@ -81,14 +81,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Navigate based on stored token
-        val startDestination = if (isLoggedIn()) R.id.homeFragment else R.id.loginFragment
-        if (startDestination == R.id.homeFragment) {
-            navController.navigate(R.id.homeFragment)
+        // On a fresh start (not config-change restore), skip login if already authenticated
+        if (isFirstStart && tokenManager.hasToken()) {
+            navController.navigate(
+                R.id.homeFragment,
+                null,
+                navOptions {
+                    popUpTo(R.id.loginFragment) { inclusive = true }
+                }
+            )
         }
     }
-
-    private fun isLoggedIn(): Boolean = tokenManager.hasToken()
 
     private fun observeSessionEvents() {
         lifecycleScope.launch {
@@ -123,7 +126,7 @@ class MainActivity : AppCompatActivity() {
         // placeholder (TODO 7)
     }
 
-    fun navigateToLogin() {
+    private fun navigateToLogin() {
         navController.navigate(
             R.id.loginFragment,
             null,

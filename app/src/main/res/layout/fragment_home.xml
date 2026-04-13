@@ -25,8 +25,12 @@
                 android:layout_gravity="end"
                 android:layout_marginEnd="16dp"
                 android:background="@drawable/bg_avatar_circle"
+                android:clickable="true"
                 android:contentDescription="@string/profile"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:padding="4dp"
+                android:transitionName="@string/profile_shared_element"
                 android:src="@drawable/ic_person" />
         </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
