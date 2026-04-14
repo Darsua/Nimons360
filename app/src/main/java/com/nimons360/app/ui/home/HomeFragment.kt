@@ -12,8 +12,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.FragmentNavigatorExtras
 import androidx.navigation.fragment.findNavController
+import com.google.android.material.snackbar.Snackbar
 import com.nimons360.app.R
 import com.nimons360.app.databinding.FragmentHomeBinding
+import com.nimons360.app.ui.home.adapter.DiscoverFamiliesAdapter
+import com.nimons360.app.ui.home.adapter.MyFamiliesAdapter
 import com.nimons360.app.util.toAvatarColor
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -25,6 +28,13 @@ class HomeFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: HomeViewModel by viewModels()
+
+    private val myFamiliesAdapter = MyFamiliesAdapter { family ->
+        navigateToFamilyDetail(family.id, family.name)
+    }
+    private val discoverAdapter = DiscoverFamiliesAdapter { family ->
+        navigateToFamilyDetail(family.id, family.name)
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -38,7 +48,9 @@ class HomeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         setupAvatar()
-        // TODO 3: wire up My Families and Discover lists
+        setupRecyclerViews()
+        setupSwipeRefresh()
+        observeHomeState()
     }
 
     private fun setupAvatar() {
@@ -63,6 +75,61 @@ class HomeFragment : Fragment() {
                 }
             }
         }
+    }
+
+    private fun setupRecyclerViews() {
+        binding.rvMyFamilies.adapter = myFamiliesAdapter
+        binding.rvDiscoverFamilies.adapter = discoverAdapter
+    }
+
+    private fun setupSwipeRefresh() {
+        binding.swipeRefresh.setOnRefreshListener { viewModel.refresh() }
+    }
+
+    private fun observeHomeState() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.homeUiState.collect { state ->
+                    when (state) {
+                        is HomeUiState.Loading -> showLoading()
+                        is HomeUiState.Success -> showContent(state)
+                        is HomeUiState.Error -> showError(state.message)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showLoading() {
+        binding.swipeRefresh.isRefreshing = true
+    }
+
+    private fun showContent(state: HomeUiState.Success) {
+        binding.swipeRefresh.isRefreshing = false
+
+        myFamiliesAdapter.submitList(state.myFamilies)
+        discoverAdapter.submitList(state.discoverFamilies)
+
+        binding.rvMyFamilies.visibility = if (state.myFamilies.isEmpty()) View.GONE else View.VISIBLE
+        binding.tvEmptyMyFamilies.visibility = if (state.myFamilies.isEmpty()) View.VISIBLE else View.GONE
+
+        binding.rvDiscoverFamilies.visibility = if (state.discoverFamilies.isEmpty()) View.GONE else View.VISIBLE
+        binding.tvEmptyDiscover.visibility = if (state.discoverFamilies.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun showError(message: String) {
+        binding.swipeRefresh.isRefreshing = false
+        Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
+            .setAction(R.string.retry) { viewModel.refresh() }
+            .show()
+    }
+
+    private fun navigateToFamilyDetail(familyId: Int, familyName: String) {
+        val action = HomeFragmentDirections.actionHomeFragmentToFamilyDetailFragment(
+            familyId = familyId,
+            familyName = familyName
+        )
+        findNavController().navigate(action)
     }
 
     override fun onDestroyView() {

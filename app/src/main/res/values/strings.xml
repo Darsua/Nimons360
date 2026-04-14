@@ -17,6 +17,9 @@
     <!-- Home -->
     <string name="my_families">My Families</string>
     <string name="discover_families">Discover Families</string>
+    <string name="no_families_yet">You haven\'t joined any families yet</string>
+    <string name="no_families_discover">No families to discover right now</string>
+    <string name="join">Join</string>
 
     <!-- Map -->
     <string name="search_location_or_member">Search location or member…</string>
