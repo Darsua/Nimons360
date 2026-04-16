@@ -3,17 +3,17 @@
 
     <item
         android:id="@+id/homeFragment"
-        android:icon="@drawable/ic_home"
+        android:icon="@drawable/ic_home_nav"
         android:title="@string/home" />
 
     <item
         android:id="@+id/mapFragment"
-        android:icon="@drawable/ic_map"
+        android:icon="@drawable/ic_map_nav"
         android:title="@string/map" />
 
     <item
         android:id="@+id/familiesFragment"
-        android:icon="@drawable/ic_people"
+        android:icon="@drawable/ic_people_nav"
         android:title="@string/families" />
 
 </menu>

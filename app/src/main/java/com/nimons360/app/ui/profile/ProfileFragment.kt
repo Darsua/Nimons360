@@ -1,6 +1,7 @@
 package com.nimons360.app.ui.profile
 
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -14,9 +15,13 @@ import androidx.navigation.fragment.findNavController
 import androidx.navigation.navOptions
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.transition.MaterialContainerTransform
+import com.nimons360.app.BuildConfig
 import com.nimons360.app.R
 import com.nimons360.app.databinding.FragmentProfileBinding
+import com.nimons360.app.domain.model.User
+import com.nimons360.app.util.toAvatarColor
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
@@ -36,14 +41,12 @@ class ProfileFragment : Fragment() {
             com.google.android.material.R.attr.colorSurface,
             Color.WHITE
         )
-
         sharedElementEnterTransition = MaterialContainerTransform().apply {
             drawingViewId = R.id.nav_host_fragment
             duration = 320L
             scrimColor = Color.TRANSPARENT
             setAllContainerColors(surfaceColor)
         }
-
         sharedElementReturnTransition = MaterialContainerTransform().apply {
             drawingViewId = R.id.nav_host_fragment
             duration = 280L
@@ -64,34 +67,91 @@ class ProfileFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         setupUi()
-        observeEvents()
+        observeState()
     }
 
     private fun setupUi() {
+        binding.btnBack.setOnClickListener {
+            findNavController().navigateUp()
+        }
+
+        binding.scrollContent.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            binding.btnBack.translationY = scrollY.toFloat()
+        }
+
+        binding.flAvatarContainer.setOnClickListener {
+            EditNameBottomSheet().show(childFragmentManager, EditNameBottomSheet.TAG)
+        }
+
         binding.tvSignOut.setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Sign Out")
-                .setMessage("Are you sure you want to sign out?")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Sign Out") { _, _ -> viewModel.signOut() }
+                .setTitle(R.string.sign_out)
+                .setMessage(R.string.sign_out_confirm_message)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.sign_out) { _, _ -> viewModel.signOut() }
                 .show()
         }
+
+        binding.tvVersion.text = getString(R.string.app_version, BuildConfig.VERSION_NAME)
     }
 
-    private fun observeEvents() {
+    private fun observeState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.signedOut.collect {
-                    findNavController().navigate(
-                        R.id.loginFragment,
-                        null,
-                        navOptions {
-                            popUpTo(findNavController().graph.id) { inclusive = true }
+                launch {
+                    viewModel.uiState.collect { state ->
+                        when (state) {
+                            ProfileUiState.Loading -> showLoading()
+                            is ProfileUiState.Success -> showProfile(state.user)
+                            is ProfileUiState.Error -> showError(state.message)
                         }
-                    )
+                    }
+                }
+                launch {
+                    viewModel.signedOut.collect { navigateToLogin() }
                 }
             }
         }
+    }
+
+    private fun showLoading() {
+        binding.progressBar.visibility = View.VISIBLE
+        binding.contentGroup.visibility = View.INVISIBLE
+    }
+
+    private fun showProfile(user: User) {
+        binding.progressBar.visibility = View.GONE
+        binding.contentGroup.visibility = View.VISIBLE
+
+        // Derive avatar background colour from name hash
+        val avatarDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(user.fullName.toAvatarColor())
+        }
+        binding.tvAvatar.background = avatarDrawable
+        binding.tvAvatar.text = user.fullName
+            .firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+
+        binding.tvName.text = user.fullName
+        binding.tvEmail.text = user.email
+    }
+
+    private fun showError(message: String) {
+        binding.progressBar.visibility = View.GONE
+        binding.contentGroup.visibility = View.VISIBLE
+        Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
+            .setAction(R.string.retry) { viewModel.loadProfile() }
+            .show()
+    }
+
+    private fun navigateToLogin() {
+        findNavController().navigate(
+            R.id.loginFragment,
+            null,
+            navOptions {
+                popUpTo(findNavController().graph.id) { inclusive = true }
+            }
+        )
     }
 
     override fun onDestroyView() {

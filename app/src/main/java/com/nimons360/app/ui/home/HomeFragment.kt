@@ -1,21 +1,41 @@
 package com.nimons360.app.ui.home
 
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.FragmentNavigatorExtras
 import androidx.navigation.fragment.findNavController
+import com.google.android.material.snackbar.Snackbar
 import com.nimons360.app.R
 import com.nimons360.app.databinding.FragmentHomeBinding
+import com.nimons360.app.ui.home.adapter.DiscoverFamiliesAdapter
+import com.nimons360.app.ui.home.adapter.MyFamiliesAdapter
+import com.nimons360.app.util.toAvatarColor
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class HomeFragment : Fragment() {
 
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
+
+    private val viewModel: HomeViewModel by viewModels()
+
+    private val myFamiliesAdapter = MyFamiliesAdapter { family ->
+        navigateToFamilyDetail(family.id, family.name)
+    }
+    private val discoverAdapter = DiscoverFamiliesAdapter { family ->
+        navigateToFamilyDetail(family.id, family.name)
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -28,13 +48,110 @@ class HomeFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        binding.ivAvatar.setOnClickListener {
+        setupAvatar()
+        setupRecyclerViews()
+        setupSwipeRefresh()
+        setupTopBrandCardBehavior()
+        observeHomeState()
+        playEntranceMotion()
+    }
+
+    private fun setupTopBrandCardBehavior() {
+        binding.cardTopBrand.elevation = 1f * resources.displayMetrics.density
+        binding.cardTopBrand.translationZ = 0f
+        binding.cardTopBrand.bringToFront()
+    }
+
+    private fun setupAvatar() {
+        binding.tvAvatar.setOnClickListener {
             val extras = FragmentNavigatorExtras(
-                binding.ivAvatar to getString(R.string.profile_shared_element)
+                binding.tvAvatar to getString(R.string.profile_shared_element)
             )
             findNavController().navigate(R.id.profileFragment, null, null, extras)
         }
-        // TODO 3: wire up HomeViewModel, My Families & Discover lists
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.currentUser.collect { user ->
+                    if (user != null) {
+                        binding.tvAvatar.background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(user.fullName.toAvatarColor())
+                        }
+                        binding.tvAvatar.text =
+                            user.fullName.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+                    }
+                }
+            }
+        }
+    }
+
+    private fun setupRecyclerViews() {
+        binding.rvMyFamilies.adapter = myFamiliesAdapter
+        binding.rvDiscoverFamilies.adapter = discoverAdapter
+    }
+
+    private fun setupSwipeRefresh() {
+        binding.swipeRefresh.setColorSchemeColors(
+            ContextCompat.getColor(requireContext(), R.color.primary)
+        )
+        binding.swipeRefresh.setOnRefreshListener { viewModel.refresh() }
+    }
+
+    private fun playEntranceMotion() {
+        binding.root.alpha = 0f
+        binding.root.translationY = 18f
+        binding.root.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(320L)
+            .start()
+    }
+
+    private fun observeHomeState() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.homeUiState.collect { state ->
+                    when (state) {
+                        is HomeUiState.Loading -> showLoading()
+                        is HomeUiState.Success -> showContent(state)
+                        is HomeUiState.Error -> showError(state.message)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showLoading() {
+        binding.swipeRefresh.isRefreshing = true
+    }
+
+    private fun showContent(state: HomeUiState.Success) {
+        binding.swipeRefresh.isRefreshing = false
+
+        myFamiliesAdapter.submitList(state.myFamilies)
+        discoverAdapter.submitList(state.discoverFamilies)
+
+        binding.rvMyFamilies.visibility = if (state.myFamilies.isEmpty()) View.GONE else View.VISIBLE
+        binding.tvEmptyMyFamilies.visibility = if (state.myFamilies.isEmpty()) View.VISIBLE else View.GONE
+
+        binding.rvDiscoverFamilies.visibility = if (state.discoverFamilies.isEmpty()) View.GONE else View.VISIBLE
+        binding.tvEmptyDiscover.visibility = if (state.discoverFamilies.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun showError(message: String) {
+        binding.swipeRefresh.isRefreshing = false
+        Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
+            .setAction(R.string.retry) { viewModel.refresh() }
+            .show()
+    }
+
+    private fun navigateToFamilyDetail(familyId: Int, familyName: String) {
+        val action = HomeFragmentDirections.actionHomeFragmentToFamilyDetailFragment(
+            familyId = familyId,
+            familyName = familyName
+        )
+        findNavController().navigate(action)
     }
 
     override fun onDestroyView() {

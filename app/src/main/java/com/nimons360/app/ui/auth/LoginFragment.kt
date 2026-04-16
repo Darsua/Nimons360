@@ -13,7 +13,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.navOptions
-import com.google.android.material.snackbar.Snackbar
 import com.nimons360.app.R
 import com.nimons360.app.databinding.FragmentLoginBinding
 import dagger.hilt.android.AndroidEntryPoint
@@ -40,17 +39,16 @@ class LoginFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         setupUi()
         observeState()
+        playEntranceMotion()
     }
 
     private fun setupUi() {
-        // enable Sign In only when both fields are non-blank
-        val updateButton = {
-            binding.btnSignIn.isEnabled =
-                binding.etEmail.text?.isNotBlank() == true &&
-                binding.etPassword.text?.isNotBlank() == true
+        binding.etEmail.doAfterTextChanged {
+            clearInlineErrors()
         }
-        binding.etEmail.doAfterTextChanged { updateButton() }
-        binding.etPassword.doAfterTextChanged { updateButton() }
+        binding.etPassword.doAfterTextChanged {
+            clearInlineErrors()
+        }
 
         // "Done" action on password keyboard triggers sign-in
         binding.etPassword.setOnEditorActionListener { _, actionId, _ ->
@@ -64,8 +62,21 @@ class LoginFragment : Fragment() {
     }
 
     private fun submitLogin() {
+        clearInlineErrors()
         val email = binding.etEmail.text?.toString()?.trim().orEmpty()
         val password = binding.etPassword.text?.toString().orEmpty()
+
+        var hasError = false
+        if (email.isBlank()) {
+            binding.tilEmail.error = getString(R.string.email_required)
+            hasError = true
+        }
+        if (password.isBlank()) {
+            binding.tilPassword.error = getString(R.string.password_required)
+            hasError = true
+        }
+        if (hasError) return
+
         viewModel.login(email, password)
     }
 
@@ -79,7 +90,7 @@ class LoginFragment : Fragment() {
                         LoginUiState.Success -> navigateToHome()
                         is LoginUiState.Error -> {
                             setLoading(false)
-                            Snackbar.make(binding.root, state.message, Snackbar.LENGTH_LONG).show()
+                            showInlineAuthError(state.message)
                             viewModel.resetError()
                         }
                     }
@@ -88,11 +99,26 @@ class LoginFragment : Fragment() {
         }
     }
 
+    private fun showInlineAuthError(message: String) {
+        val displayMessage = when {
+            message.contains("password", ignoreCase = true) -> message
+            message.contains("credential", ignoreCase = true) -> message
+            message.contains("401") -> getString(R.string.login_error_invalid_credentials)
+            else -> getString(R.string.login_error_invalid_credentials)
+        }
+
+        binding.tilEmail.error = displayMessage
+        binding.tilPassword.error = displayMessage
+    }
+
+    private fun clearInlineErrors() {
+        binding.tilEmail.error = null
+        binding.tilPassword.error = null
+    }
+
     private fun setLoading(loading: Boolean) {
         binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
-        binding.btnSignIn.isEnabled = !loading &&
-            binding.etEmail.text?.isNotBlank() == true &&
-            binding.etPassword.text?.isNotBlank() == true
+        binding.btnSignIn.isEnabled = !loading
         binding.tilEmail.isEnabled = !loading
         binding.tilPassword.isEnabled = !loading
     }
@@ -105,6 +131,28 @@ class LoginFragment : Fragment() {
                 popUpTo(R.id.loginFragment) { inclusive = true }
             }
         )
+    }
+
+    private fun playEntranceMotion() {
+        val animatedViews = listOf(
+            binding.ivLogo,
+            binding.tvAppName,
+            binding.tvTagline,
+            binding.tilEmail,
+            binding.tilPassword,
+            binding.btnSignIn
+        )
+
+        animatedViews.forEachIndexed { index, view ->
+            view.alpha = 0f
+            view.translationY = 18f
+            view.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(320L)
+                .setStartDelay((index * 35).toLong())
+                .start()
+        }
     }
 
     override fun onDestroyView() {

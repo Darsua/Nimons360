@@ -108,6 +108,9 @@ dependencies {
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
 
+    // SwipeRefreshLayout
+    implementation(libs.swiperefreshlayout)
+
     // Tests
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

@@ -1,15 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Nimons360" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.Nimons360" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorOnPrimary">@color/on_primary</item>
-        <item name="colorPrimaryVariant">@color/primary_variant</item>
-        <item name="colorError">@color/error</item>
-        <item name="android:colorBackground">@color/background</item>
+        <item name="colorPrimaryContainer">@color/primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_primary_container</item>
+        <item name="colorSecondary">@color/secondary</item>
+        <item name="colorOnSecondary">@color/on_secondary</item>
+        <item name="colorSecondaryContainer">@color/secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_secondary_container</item>
+        <item name="colorTertiary">@color/tertiary</item>
+        <item name="colorOnTertiary">@color/on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/on_tertiary_container</item>
         <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/on_surface</item>
+        <item name="colorSurfaceVariant">@color/surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/on_surface_variant</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorOutlineVariant">@color/outline_variant</item>
+        <item name="colorError">@color/error</item>
+        <item name="colorOnError">@color/on_error</item>
+        <item name="android:colorBackground">@color/background</item>
+        <item name="android:windowBackground">@color/background</item>
+
+        <item name="android:fontFamily">@font/be_vietnam_pro</item>
+        <item name="fontFamily">@font/be_vietnam_pro</item>
+
+        <item name="textAppearanceDisplayLarge">@style/TextAppearance.Nimons360.DisplayLarge</item>
+        <item name="textAppearanceDisplayMedium">@style/TextAppearance.Nimons360.DisplayMedium</item>
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Nimons360.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.Nimons360.HeadlineSmall</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.Nimons360.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.Nimons360.TitleMedium</item>
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.Nimons360.LabelSmall</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Nimons360.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.Nimons360.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.Nimons360.BodySmall</item>
+
+        <item name="materialButtonStyle">@style/Widget.Nimons360.Button</item>
+        <item name="textInputStyle">@style/Widget.Nimons360.TextInputLayout</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Nimons360.BottomSheet</item>
+
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/background</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
 </resources>
