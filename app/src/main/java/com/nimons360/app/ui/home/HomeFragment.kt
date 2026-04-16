@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -50,7 +51,15 @@ class HomeFragment : Fragment() {
         setupAvatar()
         setupRecyclerViews()
         setupSwipeRefresh()
+        setupTopBrandCardBehavior()
         observeHomeState()
+        playEntranceMotion()
+    }
+
+    private fun setupTopBrandCardBehavior() {
+        binding.cardTopBrand.elevation = 1f * resources.displayMetrics.density
+        binding.cardTopBrand.translationZ = 0f
+        binding.cardTopBrand.bringToFront()
     }
 
     private fun setupAvatar() {
@@ -83,7 +92,20 @@ class HomeFragment : Fragment() {
     }
 
     private fun setupSwipeRefresh() {
+        binding.swipeRefresh.setColorSchemeColors(
+            ContextCompat.getColor(requireContext(), R.color.primary)
+        )
         binding.swipeRefresh.setOnRefreshListener { viewModel.refresh() }
+    }
+
+    private fun playEntranceMotion() {
+        binding.root.alpha = 0f
+        binding.root.translationY = 18f
+        binding.root.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(320L)
+            .start()
     }
 
     private fun observeHomeState() {

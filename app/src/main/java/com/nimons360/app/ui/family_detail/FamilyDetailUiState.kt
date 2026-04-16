@@ -1,0 +1,18 @@
+package com.nimons360.app.ui.family_detail
+
+import com.nimons360.app.domain.model.FamilyDetail
+
+data class FamilyDetailUiState(
+    val isLoading: Boolean = true,
+    val isSubmitting: Boolean = false,
+    val familyNameFallback: String = "",
+    val family: FamilyDetail? = null,
+    val currentUserId: Int? = null,
+    val errorMessage: String? = null,
+    val joinCodeError: String? = null
+)
+
+sealed interface FamilyDetailEvent {
+    data class ShowMessage(val message: String) : FamilyDetailEvent
+    data class JoinFamilySuccess(val message: String) : FamilyDetailEvent
+}

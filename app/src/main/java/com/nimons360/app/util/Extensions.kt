@@ -5,14 +5,14 @@ import java.io.IOException
 import kotlin.math.abs
 
 private val AVATAR_COLORS = intArrayOf(
-    0xFF1565C0.toInt(), // Blue 800
-    0xFF2E7D32.toInt(), // Green 800
-    0xFFC62828.toInt(), // Red 800
-    0xFF6A1B9A.toInt(), // Purple 800
-    0xFF00838F.toInt(), // Cyan 800
-    0xFFE65100.toInt(), // Deep Orange 800
-    0xFF283593.toInt(), // Indigo 800
-    0xFF4527A0.toInt(), // Deep Purple 800
+    0xFF003670.toInt(), // Primary Navy
+    0xFF004D99.toInt(), // Electric Blue
+    0xFF2F5D96.toInt(), // Muted Denim
+    0xFF315A3D.toInt(), // Evergreen
+    0xFF7A531A.toInt(), // Warm Amber
+    0xFF6A3D34.toInt(), // Clay
+    0xFF5A4968.toInt(), // Dusty Plum
+    0xFF3F6470.toInt(), // Slate Teal
 )
 
 /** deterministic avatar background colour derived from the string's hash. */

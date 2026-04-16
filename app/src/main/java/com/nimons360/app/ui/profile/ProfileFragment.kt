@@ -71,6 +71,14 @@ class ProfileFragment : Fragment() {
     }
 
     private fun setupUi() {
+        binding.btnBack.setOnClickListener {
+            findNavController().navigateUp()
+        }
+
+        binding.scrollContent.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            binding.btnBack.translationY = scrollY.toFloat()
+        }
+
         binding.flAvatarContainer.setOnClickListener {
             EditNameBottomSheet().show(childFragmentManager, EditNameBottomSheet.TAG)
         }

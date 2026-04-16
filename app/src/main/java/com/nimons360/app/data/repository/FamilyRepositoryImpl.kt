@@ -2,8 +2,13 @@ package com.nimons360.app.data.repository
 
 import com.nimons360.app.data.remote.api.Nimons360Api
 import com.nimons360.app.data.remote.dto.DiscoverFamilyDto
+import com.nimons360.app.data.remote.dto.FamilyDetailDto
+import com.nimons360.app.data.remote.dto.JoinFamilyRequest
+import com.nimons360.app.data.remote.dto.LeaveFamilyRequest
 import com.nimons360.app.data.remote.dto.MyFamilyDto
 import com.nimons360.app.domain.model.DiscoverFamily
+import com.nimons360.app.domain.model.FamilyDetail
+import com.nimons360.app.domain.model.FamilyMember
 import com.nimons360.app.domain.model.MyFamily
 import com.nimons360.app.util.safeApiCall
 import javax.inject.Inject
@@ -18,6 +23,22 @@ class FamilyRepositoryImpl @Inject constructor(
 
     override suspend fun discoverFamilies(): Result<List<DiscoverFamily>> = safeApiCall {
         api.discoverFamilies().data.map { it.toDomain() }
+    }
+
+    override suspend fun getFamilyDetail(familyId: Int): Result<FamilyDetail> = safeApiCall {
+        api.getFamilyDetail(familyId).data.toDomain()
+    }
+
+    override suspend fun createFamily(name: String, iconUrl: String): Result<FamilyDetail> = safeApiCall {
+        api.createFamily(com.nimons360.app.data.remote.dto.CreateFamilyRequest(name, iconUrl)).data.toDomain()
+    }
+
+    override suspend fun joinFamily(familyId: Int, familyCode: String): Result<Boolean> = safeApiCall {
+        api.joinFamily(JoinFamilyRequest(familyId, familyCode)).data.joined
+    }
+
+    override suspend fun leaveFamily(familyId: Int): Result<Boolean> = safeApiCall {
+        api.leaveFamily(LeaveFamilyRequest(familyId)).data.left
     }
 
     private fun MyFamilyDto.toDomain() = MyFamily(
@@ -35,5 +56,22 @@ class FamilyRepositoryImpl @Inject constructor(
         iconUrl = iconUrl,
         memberCount = members.size,
         memberNames = members.map { it.fullName }
+    )
+
+    private fun FamilyDetailDto.toDomain() = FamilyDetail(
+        id = id,
+        name = name,
+        iconUrl = iconUrl,
+        isMember = isMember,
+        familyCode = familyCode,
+        createdAt = createdAt,
+        members = members.map {
+            FamilyMember(
+                id = it.id,
+                fullName = it.fullName,
+                email = it.email,
+                joinedAt = it.joinedAt
+            )
+        }
     )
 }

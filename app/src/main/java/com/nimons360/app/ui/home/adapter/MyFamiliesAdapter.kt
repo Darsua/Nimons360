@@ -7,6 +7,8 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.bumptech.glide.Glide
+import com.nimons360.app.R
 import com.nimons360.app.databinding.ItemMyFamilyBinding
 import com.nimons360.app.domain.model.MyFamily
 import com.nimons360.app.util.toAvatarColor
@@ -15,22 +17,23 @@ class MyFamiliesAdapter(
     private val onFamilyClick: (MyFamily) -> Unit
 ) : ListAdapter<MyFamily, MyFamiliesAdapter.ViewHolder>(DiffCallback) {
 
+    private var lastAnimatedPosition = -1
+
     inner class ViewHolder(private val binding: ItemMyFamilyBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
         fun bind(family: MyFamily) {
-            // Family icon circle
-            // TODO: use icon from the api, rn im too lazy for it
-            binding.tvFamilyIcon.text = family.name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-            binding.tvFamilyIcon.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(family.name.toAvatarColor())
-            }
+            Glide.with(binding.tvFamilyIcon)
+                .load(family.iconUrl)
+                .placeholder(R.drawable.ic_people)
+                .error(R.drawable.ic_people)
+                .into(binding.tvFamilyIcon)
 
             binding.tvFamilyName.text = family.name
-            binding.tvMemberCount.text = itemView.context.resources.getQuantityString(
+            val memberCountText = itemView.context.resources.getQuantityString(
                 com.nimons360.app.R.plurals.member_count, family.memberCount, family.memberCount
             )
+            binding.tvMemberCount.text = memberCountText
 
             // Member avatar row (up to 3)
             val avatarViews = listOf(
@@ -71,6 +74,17 @@ class MyFamiliesAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         holder.bind(getItem(position))
+        if (position > lastAnimatedPosition) {
+            holder.itemView.alpha = 0f
+            holder.itemView.translationY = 14f
+            holder.itemView.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(260L)
+                .setStartDelay((position * 24L).coerceAtMost(120L))
+                .start()
+            lastAnimatedPosition = position
+        }
     }
 
     companion object DiffCallback : DiffUtil.ItemCallback<MyFamily>() {
