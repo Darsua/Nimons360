@@ -16,6 +16,7 @@ import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.setupWithNavController
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.nimons360.app.databinding.ActivityMainBinding
 import com.nimons360.app.data.local.TokenManager
 import com.nimons360.app.util.NetworkObserver
@@ -36,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     @Inject lateinit var networkObserver: NetworkObserver
     @Inject lateinit var tokenManager: TokenManager
     private var lastBackPressedAtMs: Long = 0L
+    private var networkDialog: androidx.appcompat.app.AlertDialog? = null
 
     // Destinations where all chrome (bottom nav + FAB) is hidden
     private val noNavDestinations = setOf(
@@ -192,11 +194,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showNoNetworkDialog() {
-        // placeholder (TODO 7)
+        if (networkDialog?.isShowing == true) return
+
+        networkDialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.no_network_title)
+            .setMessage(R.string.no_network_message)
+            .setCancelable(false)
+            .setIcon(R.drawable.ic_wifi_off) // Used a wifi connectivity icon
+            .create()
+
+        networkDialog?.show()
     }
 
     private fun hideNoNetworkDialog() {
-        // placeholder (TODO 7)
+        networkDialog?.dismiss()
+        networkDialog = null
     }
 
     private fun navigateToLogin() {
