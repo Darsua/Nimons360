@@ -26,7 +26,11 @@
     <fragment
         android:id="@+id/familiesFragment"
         android:name="com.nimons360.app.ui.families.FamiliesFragment"
-        android:label="Families" />
+        android:label="Families">
+        <action
+            android:id="@+id/action_familiesFragment_to_familyDetailFragment"
+            app:destination="@id/familyDetailFragment" />
+    </fragment>
 
     <fragment
         android:id="@+id/profileFragment"
