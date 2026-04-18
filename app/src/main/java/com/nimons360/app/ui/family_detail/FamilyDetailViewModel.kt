@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nimons360.app.data.repository.FamilyRepository
 import com.nimons360.app.data.repository.UserRepository
+import com.nimons360.app.util.LivePresenceManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,7 @@ import javax.inject.Inject
 class FamilyDetailViewModel @Inject constructor(
     private val familyRepository: FamilyRepository,
     private val userRepository: UserRepository,
+    private val livePresenceManager: LivePresenceManager,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -32,7 +34,21 @@ class FamilyDetailViewModel @Inject constructor(
     val events: SharedFlow<FamilyDetailEvent> = _events.asSharedFlow()
 
     init {
+        observeLiveState()
+        livePresenceManager.start()
         loadFamilyDetail()
+    }
+
+    private fun observeLiveState() {
+        viewModelScope.launch {
+            livePresenceManager.liveFamilyBadges.collect { badges ->
+                val liveBadge = badges[familyId]
+                _uiState.value = _uiState.value.copy(
+                    isLive = liveBadge != null,
+                    liveHostName = liveBadge?.broadcasterName,
+                )
+            }
+        }
     }
 
     fun loadFamilyDetail() {

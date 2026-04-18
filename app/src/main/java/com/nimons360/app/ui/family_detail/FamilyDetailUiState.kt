@@ -8,6 +8,8 @@ data class FamilyDetailUiState(
     val familyNameFallback: String = "",
     val family: FamilyDetail? = null,
     val currentUserId: Int? = null,
+    val isLive: Boolean = false,
+    val liveHostName: String? = null,
     val errorMessage: String? = null,
     val joinCodeError: String? = null
 )

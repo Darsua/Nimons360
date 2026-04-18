@@ -11,6 +11,13 @@ android {
     namespace = "com.nimons360.app"
     compileSdk = 35
 
+    val rawLivekitTokensBaseUrl =
+        (project.findProperty("livekit.tokens.baseUrl") as String?)
+            ?.takeIf { it.isNotBlank() }
+            ?: "https://tokens.yourdomain.com"
+    val livekitTokensBaseUrl =
+        if (rawLivekitTokensBaseUrl.endsWith("/")) rawLivekitTokensBaseUrl else "$rawLivekitTokensBaseUrl/"
+
     defaultConfig {
         applicationId = "com.nimons360.app"
         minSdk = 30
@@ -18,6 +25,8 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "LIVEKIT_TOKENS_BASE_URL", "\"$livekitTokensBaseUrl\"")
     }
 
     buildTypes {
@@ -107,6 +116,9 @@ dependencies {
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
+
+    // LiveKit
+    implementation(libs.livekit.android)
 
     // SwipeRefreshLayout
     implementation(libs.swiperefreshlayout)

@@ -1,6 +1,7 @@
 package com.nimons360.app.di
 
 import com.nimons360.app.BuildConfig
+import com.nimons360.app.data.remote.api.LivekitTokenApi
 import com.nimons360.app.data.remote.api.Nimons360Api
 import com.nimons360.app.util.AuthInterceptor
 import com.nimons360.app.util.Constants
@@ -15,6 +16,7 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Module
@@ -59,4 +61,18 @@ object NetworkModule {
     @Singleton
     fun provideNimons360Api(retrofit: Retrofit): Nimons360Api =
         retrofit.create(Nimons360Api::class.java)
+
+    @Provides
+    @Singleton
+    @Named("livekitRetrofit")
+    fun provideLivekitRetrofit(okHttpClient: OkHttpClient, moshi: Moshi): Retrofit = Retrofit.Builder()
+        .baseUrl(BuildConfig.LIVEKIT_TOKENS_BASE_URL)
+        .client(okHttpClient)
+        .addConverterFactory(MoshiConverterFactory.create(moshi))
+        .build()
+
+    @Provides
+    @Singleton
+    fun provideLivekitTokenApi(@Named("livekitRetrofit") retrofit: Retrofit): LivekitTokenApi =
+        retrofit.create(LivekitTokenApi::class.java)
 }

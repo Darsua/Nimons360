@@ -3,7 +3,7 @@ import "dotenv/config";
 import axios from "axios";
 import express from "express";
 import rateLimit from "express-rate-limit";
-import { AccessToken } from "livekit-server-sdk";
+import { AccessToken, RoomServiceClient } from "livekit-server-sdk";
 
 type LivekitRole = "publisher" | "subscriber";
 
@@ -44,6 +44,43 @@ const nimonsApi = axios.create({
   baseURL: NIMONS_API_BASE,
   timeout: 10_000,
 });
+
+const livekitApiBase = LIVEKIT_URL
+  .replace(/^wss:\/\//i, "https://")
+  .replace(/^ws:\/\//i, "http://");
+
+const roomService = new RoomServiceClient(
+  livekitApiBase,
+  LIVEKIT_API_KEY,
+  LIVEKIT_API_SECRET,
+);
+
+async function hasActivePublisher(roomName: string): Promise<boolean> {
+  const participants = await roomService.listParticipants(roomName);
+
+  return participants.some((participant: any) => {
+    if (!Array.isArray(participant?.tracks)) {
+      return false;
+    }
+
+    return participant.tracks.some((track: any) => {
+      const typeValue = track?.type;
+      const sourceValue = track?.source;
+      const typeText = String(typeValue ?? "").toLowerCase();
+      const sourceText = String(sourceValue ?? "").toLowerCase();
+      const muted = Boolean(track?.muted);
+
+      const isVideoTrack = typeText.includes("video") || Number(typeValue) === 1;
+      const isCameraSource =
+        sourceText.includes("camera") ||
+        sourceText.includes("source_camera") ||
+        sourceText.includes("1") ||
+        sourceText.includes("2");
+
+      return isVideoTrack && isCameraSource && !muted;
+    });
+  });
+}
 
 const app = express();
 app.use(express.json({ limit: "32kb" }));
@@ -105,6 +142,21 @@ app.post("/livekit/token", async (req, res) => {
 
     const room = `family-${familyId}`;
     const identity = `user-${meId}`;
+
+    if (role === "publisher") {
+      try {
+        const activePublisherExists = await hasActivePublisher(room);
+        if (activePublisherExists) {
+          return res.status(409).json({
+            error: "Another member is already broadcasting in this family",
+          });
+        }
+      } catch {
+        return res.status(502).json({
+          error: "Failed to verify existing broadcaster state",
+        });
+      }
+    }
 
     const accessToken = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
       identity,

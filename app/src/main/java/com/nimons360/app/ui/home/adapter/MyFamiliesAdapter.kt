@@ -35,6 +35,13 @@ class MyFamiliesAdapter(
             )
             binding.tvMemberCount.text = memberCountText
 
+            binding.tvLiveBadge.visibility = if (family.isLive) View.VISIBLE else View.GONE
+            binding.tvLiveBadge.contentDescription = if (family.isLive) {
+                family.liveHostName?.let { name -> "Live stream by $name" } ?: "Live stream active"
+            } else {
+                null
+            }
+
             // Member avatar row (up to 3)
             val avatarViews = listOf(
                 binding.tvMemberAvatar1,

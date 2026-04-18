@@ -42,7 +42,9 @@ class MainActivity : AppCompatActivity() {
         R.id.loginFragment,
         R.id.profileFragment,
         R.id.createFamilyFragment,
-        R.id.familyDetailFragment
+        R.id.familyDetailFragment,
+        R.id.viewerFragment,
+        R.id.broadcastFragment
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -134,7 +136,9 @@ class MainActivity : AppCompatActivity() {
                 R.id.loginFragment,
                 R.id.createFamilyFragment,
                 R.id.profileFragment,
-                R.id.familyDetailFragment -> View.GONE
+                R.id.familyDetailFragment,
+                R.id.viewerFragment,
+                R.id.broadcastFragment -> View.GONE
                 else -> View.VISIBLE
             }
             binding.fabCreateFamily.visibility = fabVisibility
