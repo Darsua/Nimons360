@@ -228,7 +228,7 @@ class FamiliesFragment : Fragment() {
                                     contentPadding = PaddingValues(horizontal = 16.dp)
                                 ) {
                                     if (viewState.pinnedFamilies.isNotEmpty()) {
-                                        item(key = "header_pinned") {
+                                        item(key = "header_pinned_${viewState.filterMode}") {
                                             Text(
                                                 text = "Pinned",
                                                 style = MaterialTheme.typography.titleLarge,
@@ -238,7 +238,7 @@ class FamiliesFragment : Fragment() {
                                                     .padding(bottom = 6.dp, top = 12.dp)
                                             )
                                         }
-                                        items(viewState.pinnedFamilies, key = { it.id }) { family ->
+                                        items(viewState.pinnedFamilies, key = { "${viewState.filterMode}_${it.id}" }) { family ->
                                             FamilyItemCard(
                                                 family = family,
                                                 onPinClick = {
@@ -255,7 +255,7 @@ class FamiliesFragment : Fragment() {
                                     }
 
                                     if (viewState.otherFamilies.isNotEmpty()) {
-                                        item(key = "header_all") {
+                                        item(key = "header_all_${viewState.filterMode}") {
                                             Text(
                                                 text = "All Families",
                                                 style = MaterialTheme.typography.titleLarge,
@@ -266,7 +266,7 @@ class FamiliesFragment : Fragment() {
                                             )
                                         }
 
-                                        items(viewState.otherFamilies, key = { it.id }) { family ->
+                                        items(viewState.otherFamilies, key = { "${viewState.filterMode}_${it.id}" }) { family ->
                                             FamilyItemCard(
                                                 family = family,
                                                 onPinClick = {
