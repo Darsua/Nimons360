@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -131,7 +132,7 @@ class FamiliesFragment : Fragment() {
                         modifier = Modifier
                             .fillMaxSize()
                             .background(MaterialTheme.colorScheme.background)
-                            .padding(16.dp)
+                            .padding(vertical = 16.dp)
                             .graphicsLayer {
                                 alpha = enterAnim.value
                                 translationY = (1f - enterAnim.value) * 18f
@@ -141,13 +142,13 @@ class FamiliesFragment : Fragment() {
                             text = "Families",
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(bottom = 16.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 0.dp).padding(bottom = 16.dp)
                         )
 
                         OutlinedTextField(
                             value = viewState.searchQuery,
                             onValueChange = { viewModel.onSearchQueryChanged(it) },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 0.dp),
                             placeholder = { Text("Search by family name") },
                             leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
                             singleLine = true,
@@ -157,7 +158,7 @@ class FamiliesFragment : Fragment() {
                         Spacer(modifier = Modifier.height(16.dp))
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 0.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             FilterChip(
@@ -223,7 +224,8 @@ class FamiliesFragment : Fragment() {
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .simpleVerticalScrollbar(listState),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp)
                                 ) {
                                     if (viewState.pinnedFamilies.isNotEmpty()) {
                                         item(key = "header_pinned") {
