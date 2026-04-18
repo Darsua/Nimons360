@@ -5,6 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import androidx.core.os.bundleOf
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -13,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.navOptions
+import com.google.android.material.snackbar.Snackbar
 import com.nimons360.app.R
 import com.nimons360.app.databinding.FragmentLoginBinding
 import dagger.hilt.android.AndroidEntryPoint
@@ -39,10 +41,22 @@ class LoginFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         setupUi()
         observeState()
+        showIncomingFeedbackIfAny()
         playEntranceMotion()
     }
 
+    private fun showIncomingFeedbackIfAny() {
+        val showSignedOutSnackbar = arguments?.getBoolean(ARG_SHOW_SIGNED_OUT_SNACKBAR, false) == true
+        if (showSignedOutSnackbar) {
+            arguments?.remove(ARG_SHOW_SIGNED_OUT_SNACKBAR)
+            Snackbar.make(binding.root, getString(R.string.signed_out_success), Snackbar.LENGTH_SHORT)
+                .show()
+        }
+    }
+
     private fun setupUi() {
+        binding.tilPassword.errorIconDrawable = null
+
         binding.etEmail.doAfterTextChanged {
             clearInlineErrors()
         }
@@ -107,7 +121,7 @@ class LoginFragment : Fragment() {
             else -> getString(R.string.login_error_invalid_credentials)
         }
 
-        binding.tilEmail.error = displayMessage
+        binding.tilEmail.error = null
         binding.tilPassword.error = displayMessage
     }
 
@@ -126,7 +140,7 @@ class LoginFragment : Fragment() {
     private fun navigateToHome() {
         findNavController().navigate(
             R.id.homeFragment,
-            null,
+            bundleOf(ARG_SHOW_SIGNED_IN_SNACKBAR to true),
             navOptions {
                 popUpTo(R.id.loginFragment) { inclusive = true }
             }
@@ -158,5 +172,10 @@ class LoginFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        private const val ARG_SHOW_SIGNED_OUT_SNACKBAR = "showSignedOutSnackbar"
+        private const val ARG_SHOW_SIGNED_IN_SNACKBAR = "showSignedInSnackbar"
     }
 }

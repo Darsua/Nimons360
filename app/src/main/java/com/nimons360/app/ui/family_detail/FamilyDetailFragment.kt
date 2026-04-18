@@ -9,6 +9,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -87,6 +89,7 @@ import com.nimons360.app.ui.theme.Nimons360Theme
 import com.nimons360.app.util.toAvatarColor
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import java.text.DateFormatSymbols
 import java.util.Locale
 
 @AndroidEntryPoint
@@ -298,6 +301,12 @@ class FamilyDetailFragment : Fragment() {
                                                     },
                                                 ),
                                             ) {
+                                                Icon(
+                                                    painter = painterResource(id = R.drawable.ic_videocam),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
                                                 Text(
                                                     text = if (uiState.isLive) {
                                                         uiState.liveHostName?.takeIf { it.isNotBlank() }
@@ -327,6 +336,10 @@ class FamilyDetailFragment : Fragment() {
                                                 colors = ButtonDefaults.buttonColors(
                                                     containerColor = colorResource(R.color.signout_container),
                                                     contentColor = colorResource(R.color.signout_text)
+                                                ),
+                                                border = BorderStroke(
+                                                    width = 1.dp,
+                                                    color = colorResource(R.color.signout_text)
                                                 ),
                                                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
                                             ) {
@@ -509,6 +522,10 @@ class FamilyDetailFragment : Fragment() {
 
     @Composable
     private fun FamilyIdentitySection(family: FamilyDetail) {
+        val createdDateLabel = remember(family.createdAt) {
+            formatCreatedDateLabel(family.createdAt)
+        }
+
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -529,7 +546,38 @@ class FamilyDetailFragment : Fragment() {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+
+            if (createdDateLabel != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.created_on, createdDateLabel),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
+    }
+
+    private fun formatCreatedDateLabel(rawTimestamp: String): String? {
+        val datePart = rawTimestamp.substringBefore('T', rawTimestamp).trim()
+        val dateParts = datePart.split('-')
+        if (dateParts.size != 3) return datePart.ifBlank { null }
+
+        val year = dateParts[0]
+        val month = dateParts[1].toIntOrNull() ?: return datePart.ifBlank { null }
+        val day = dateParts[2].toIntOrNull() ?: return datePart.ifBlank { null }
+
+        if (month !in 1..12 || day !in 1..31) return datePart.ifBlank { null }
+
+        val shortMonths = DateFormatSymbols.getInstance(Locale.getDefault()).shortMonths
+        val monthLabel = shortMonths
+            .getOrNull(month - 1)
+            ?.replace(".", "")
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?: month.toString().padStart(2, '0')
+
+        return String.format(Locale.getDefault(), "%02d %s %s", day, monthLabel, year)
     }
 
     @Composable
@@ -674,13 +722,37 @@ class FamilyDetailFragment : Fragment() {
             Spacer(modifier = Modifier.height(10.dp))
 
             if (family.isMember) {
-                family.members.forEachIndexed { index, member ->
-                    MemberRow(
-                        member = member,
-                        isCurrentUser = currentUserId != null && currentUserId == member.id
-                    )
-                    if (index < family.members.lastIndex) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                if (family.members.isEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        shadowElevation = 1.dp
+                    ) {
+                        Text(
+                            text = stringResource(R.string.no_members_available),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 152.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = 2.dp, bottom = 6.dp)
+                    ) {
+                        family.members.forEachIndexed { index, member ->
+                            MemberRow(
+                                member = member,
+                                isCurrentUser = currentUserId != null && currentUserId == member.id
+                            )
+                            if (index < family.members.lastIndex) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                        }
                     }
                 }
             } else {
@@ -705,10 +777,18 @@ class FamilyDetailFragment : Fragment() {
                                 style = MaterialTheme.typography.bodySmall
                             )
                         } else {
-                            family.members.take(4).forEachIndexed { index, member ->
-                                MemberRow(member = member, isCurrentUser = false)
-                                if (index < family.members.take(4).lastIndex) {
-                                    Spacer(modifier = Modifier.height(8.dp))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 152.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(top = 2.dp, bottom = 6.dp)
+                            ) {
+                                family.members.forEachIndexed { index, member ->
+                                    MemberRow(member = member, isCurrentUser = false)
+                                    if (index < family.members.lastIndex) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                    }
                                 }
                             }
                         }

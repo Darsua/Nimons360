@@ -43,14 +43,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
 import coil.compose.AsyncImage
+import com.nimons360.app.R
 import com.nimons360.app.ui.theme.Nimons360Theme
 import dagger.hilt.android.AndroidEntryPoint
+
+private val familiesDisplayFont = FontFamily(Font(R.font.plus_jakarta_sans))
+private val familiesHeaderStyle = TextStyle(
+    fontFamily = familiesDisplayFont,
+    fontWeight = FontWeight.Bold,
+    fontSize = 32.sp,
+    lineHeight = 40.sp,
+    letterSpacing = (-0.64).sp
+)
+private val familiesSectionHeaderStyle = TextStyle(
+    fontFamily = familiesDisplayFont,
+    fontWeight = FontWeight.Bold,
+    fontSize = 22.sp,
+    lineHeight = 28.sp
+)
 
 @AndroidEntryPoint
 class FamiliesFragment : Fragment() {
@@ -95,8 +117,8 @@ class FamiliesFragment : Fragment() {
                         .padding(16.dp)
                 ) {
                     Text(
-                        text = "Families",
-                        style = MaterialTheme.typography.headlineMedium,
+                        text = stringResource(R.string.families),
+                        style = familiesHeaderStyle,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
@@ -162,8 +184,8 @@ class FamiliesFragment : Fragment() {
                             if (pinnedFamilies.isNotEmpty()) {
                                 item(key = "header_pinned") {
                                     Text(
-                                        text = "Pinned",
-                                        style = MaterialTheme.typography.titleLarge,
+                                        text = stringResource(R.string.pinned),
+                                        style = familiesSectionHeaderStyle,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier
                                             .animateItem()
@@ -189,8 +211,8 @@ class FamiliesFragment : Fragment() {
                             if (otherFamilies.isNotEmpty()) {
                                 item(key = "header_all") {
                                     Text(
-                                        text = "All Families",
-                                        style = MaterialTheme.typography.titleLarge,
+                                        text = stringResource(R.string.all_families),
+                                        style = familiesSectionHeaderStyle,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier
                                             .animateItem()

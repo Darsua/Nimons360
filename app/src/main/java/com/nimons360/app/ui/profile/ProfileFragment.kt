@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -15,6 +16,7 @@ import androidx.navigation.fragment.findNavController
 import androidx.navigation.navOptions
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.transition.MaterialContainerTransform
 import com.nimons360.app.BuildConfig
@@ -79,17 +81,29 @@ class ProfileFragment : Fragment() {
             binding.btnBack.translationY = scrollY.toFloat()
         }
 
-        binding.flAvatarContainer.setOnClickListener {
+        binding.btnEditName.setOnClickListener {
             EditNameBottomSheet().show(childFragmentManager, EditNameBottomSheet.TAG)
         }
 
         binding.tvSignOut.setOnClickListener {
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.sign_out)
-                .setMessage(R.string.sign_out_confirm_message)
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.sign_out) { _, _ -> viewModel.signOut() }
-                .show()
+            val dialogView = layoutInflater.inflate(R.layout.dialog_sign_out_confirm, null)
+            val dialog = MaterialAlertDialogBuilder(requireContext())
+                .setView(dialogView)
+                .create()
+
+            dialog.setOnShowListener {
+                (dialogView.parent as? View)?.setPadding(0, 0, 0, 0)
+            }
+
+            dialogView.findViewById<MaterialButton>(R.id.btn_cancel_sign_out).setOnClickListener {
+                dialog.dismiss()
+            }
+            dialogView.findViewById<MaterialButton>(R.id.btn_confirm_sign_out).setOnClickListener {
+                dialog.dismiss()
+                viewModel.signOut()
+            }
+
+            dialog.show()
         }
 
         binding.tvVersion.text = getString(R.string.app_version, BuildConfig.VERSION_NAME)
@@ -147,7 +161,7 @@ class ProfileFragment : Fragment() {
     private fun navigateToLogin() {
         findNavController().navigate(
             R.id.loginFragment,
-            null,
+            bundleOf(ARG_SHOW_SIGNED_OUT_SNACKBAR to true),
             navOptions {
                 popUpTo(findNavController().graph.id) { inclusive = true }
             }
@@ -157,5 +171,9 @@ class ProfileFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        private const val ARG_SHOW_SIGNED_OUT_SNACKBAR = "showSignedOutSnackbar"
     }
 }

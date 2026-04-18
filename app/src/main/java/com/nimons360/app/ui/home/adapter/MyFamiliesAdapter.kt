@@ -4,6 +4,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -49,6 +50,9 @@ class MyFamiliesAdapter(
                 binding.tvMemberAvatar3
             )
             val names = family.memberNames
+            val density = itemView.resources.displayMetrics.density
+            val strokeWidth = (1.5f * density).toInt().coerceAtLeast(1)
+            val white = ContextCompat.getColor(itemView.context, R.color.white)
             avatarViews.forEachIndexed { index, tv ->
                 if (index < names.size) {
                     tv.visibility = View.VISIBLE
@@ -56,6 +60,7 @@ class MyFamiliesAdapter(
                     tv.background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
                         setColor(names[index].toAvatarColor())
+                        setStroke(strokeWidth, white)
                     }
                 } else {
                     tv.visibility = View.GONE
@@ -66,6 +71,11 @@ class MyFamiliesAdapter(
             if (overflow > 0) {
                 binding.tvMemberOverflow.visibility = View.VISIBLE
                 binding.tvMemberOverflow.text = "+$overflow"
+                binding.tvMemberOverflow.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(ContextCompat.getColor(itemView.context, R.color.surface_container_high))
+                    setStroke(strokeWidth, white)
+                }
             } else {
                 binding.tvMemberOverflow.visibility = View.GONE
             }
@@ -80,6 +90,10 @@ class MyFamiliesAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        holder.itemView.animate().cancel()
+        holder.itemView.alpha = 1f
+        holder.itemView.translationY = 0f
+
         holder.bind(getItem(position))
         if (position > lastAnimatedPosition) {
             holder.itemView.alpha = 0f

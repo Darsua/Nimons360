@@ -113,6 +113,7 @@
                         android:layout_marginTop="12dp"
                         android:hint="@string/password"
                         app:endIconMode="password_toggle"
+                        app:errorIconDrawable="@null"
                         app:startIconDrawable="@drawable/ic_lock">
 
                         <com.google.android.material.textfield.TextInputEditText

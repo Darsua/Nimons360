@@ -103,6 +103,18 @@
         <item name="cornerSize">24dp</item>
     </style>
 
+    <style name="ShapeAppearance.Nimons360.Dialog" parent="ShapeAppearance.Material3.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">20dp</item>
+    </style>
+
+    <style name="ThemeOverlay.Nimons360.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="materialAlertDialogBodyTextStyle">@style/TextAppearance.Nimons360.BodyMedium</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/TextAppearance.Nimons360.TitleLarge</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Nimons360.Dialog</item>
+        <item name="backgroundTint">@color/surface_container_lowest</item>
+    </style>
+
     <style name="ThemeOverlay.Nimons360.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/Widget.Nimons360.BottomSheet</item>
     </style>

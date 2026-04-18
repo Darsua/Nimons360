@@ -150,7 +150,7 @@ class FamilyDetailViewModel @Inject constructor(
             message.contains("format", ignoreCase = true) -> "Invalid code. Use 6 letters (A-Z)."
             message.contains("not found", ignoreCase = true) -> "Family code not found. Check and try again."
             message.contains("invalid", ignoreCase = true) -> "Invalid family code. Please try again."
-            else -> "Unable to join family. Please try again."
+            else -> "Invalid family code. Please try again."
         }
     }
 

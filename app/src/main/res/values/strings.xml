@@ -17,6 +17,8 @@
     <string name="email_required">Email is required</string>
     <string name="password_required">Password is required</string>
     <string name="login_error_invalid_credentials">Incorrect email or password</string>
+    <string name="signed_in_success">Signed in successfully</string>
+    <string name="signed_out_success">Signed out successfully</string>
 
     <!-- Bottom Nav -->
     <string name="home">Home</string>
@@ -41,6 +43,7 @@
     <string name="copy">Copy</string>
     <string name="search">Search</string>
     <string name="all_families">All Families</string>
+    <string name="pinned">Pinned</string>
 
     <!-- Map -->
     <string name="search_location_or_member">Search location or member...</string>
@@ -64,7 +67,7 @@
     <string name="choose_an_icon">Choose an Icon</string>
     <string name="family_code">Family Code</string>
     <string name="family_code_copied">Family code copied</string>
-    <string name="created_on">Created %1$s</string>
+    <string name="created_on">Created at %1$s</string>
     <string name="members">Members</string>
     <string name="family_members">Family Members</string>
     <string name="you">You</string>

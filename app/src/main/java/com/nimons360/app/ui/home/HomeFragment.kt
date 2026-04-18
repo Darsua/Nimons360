@@ -60,7 +60,17 @@ class HomeFragment : Fragment() {
         setupSwipeRefresh()
         setupTopBrandCardBehavior()
         observeHomeState()
+        showIncomingFeedbackIfAny()
         playEntranceMotion()
+    }
+
+    private fun showIncomingFeedbackIfAny() {
+        val showSignedInSnackbar = arguments?.getBoolean(ARG_SHOW_SIGNED_IN_SNACKBAR, false) == true
+        if (showSignedInSnackbar) {
+            arguments?.remove(ARG_SHOW_SIGNED_IN_SNACKBAR)
+            Snackbar.make(binding.root, getString(R.string.signed_in_success), Snackbar.LENGTH_SHORT)
+                .show()
+        }
     }
 
     private fun setupViewAllNavigation() {
@@ -116,6 +126,7 @@ class HomeFragment : Fragment() {
 
     private fun setupRecyclerViews() {
         binding.rvMyFamilies.adapter = myFamiliesAdapter
+        binding.rvMyFamilies.itemAnimator = null
         binding.rvDiscoverFamilies.adapter = discoverAdapter
     }
 
@@ -236,5 +247,6 @@ class HomeFragment : Fragment() {
     companion object {
         private const val ARG_INITIAL_FILTER = "initialFilter"
         private const val FILTER_MY_FAMILIES = "my_families"
+        private const val ARG_SHOW_SIGNED_IN_SNACKBAR = "showSignedInSnackbar"
     }
 }
