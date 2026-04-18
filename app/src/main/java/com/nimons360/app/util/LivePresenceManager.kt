@@ -3,6 +3,7 @@ package com.nimons360.app.util
 import com.nimons360.app.data.local.TokenManager
 import com.nimons360.app.data.repository.UserRepository
 import com.nimons360.app.domain.model.LiveBadge
+import com.nimons360.app.domain.model.MemberPresence
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,37 +28,29 @@ class LivePresenceManager @Inject constructor(
     private val tokenManager: TokenManager,
     private val networkObserver: NetworkObserver,
     private val userRepository: UserRepository,
+    private val locationProvider: LocationProvider,
+    private val orientationSensorManager: OrientationSensorManager,
+    private val batteryInfoProvider: BatteryInfoProvider,
 ) {
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _liveFamilyBadges = MutableStateFlow<Map<Int, LiveBadge>>(emptyMap())
     val liveFamilyBadges: StateFlow<Map<Int, LiveBadge>> = _liveFamilyBadges.asStateFlow()
 
-    @Volatile
-    private var webSocket: WebSocket? = null
+    private val _memberPresences = MutableStateFlow<Map<Int, MemberPresence>>(emptyMap())
+    val memberPresences: StateFlow<Map<Int, MemberPresence>> = _memberPresences.asStateFlow()
 
-    @Volatile
-    private var isStarted = false
-
-    @Volatile
-    private var isConnecting = false
+    @Volatile private var webSocket: WebSocket? = null
+    @Volatile private var isStarted = false
+    @Volatile private var isConnecting = false
+    @Volatile private var broadcastingFamilyId: Int? = null
+    @Volatile private var broadcastingStartedAtMs: Long? = null
+    @Volatile private var currentUserName: String = "User"
+    @Volatile private var didRequestCurrentUser = false
 
     private var senderJob: Job? = null
     private var cleanupJob: Job? = null
     private var reconnectJob: Job? = null
-
-    @Volatile
-    private var broadcastingFamilyId: Int? = null
-
-    @Volatile
-    private var broadcastingStartedAtMs: Long? = null
-
-    @Volatile
-    private var currentUserName: String = "User"
-
-    @Volatile
-    private var didRequestCurrentUser = false
 
     fun start() {
         isStarted = true
@@ -68,82 +61,62 @@ class LivePresenceManager @Inject constructor(
     private fun loadCurrentUserNameIfNeeded() {
         if (didRequestCurrentUser) return
         didRequestCurrentUser = true
-
         scope.launch {
             userRepository.getMe()
                 .onSuccess { user ->
-                    if (user.fullName.isNotBlank()) {
-                        currentUserName = user.fullName
-                    }
+                    if (user.fullName.isNotBlank()) currentUserName = user.fullName
                 }
-                .onFailure {
-                    didRequestCurrentUser = false
-                }
+                .onFailure { didRequestCurrentUser = false }
         }
     }
 
     fun setBroadcastingState(familyId: Int, active: Boolean) {
         if (active) {
             broadcastingFamilyId = familyId
-            if (broadcastingStartedAtMs == null) {
-                broadcastingStartedAtMs = System.currentTimeMillis()
-            }
+            if (broadcastingStartedAtMs == null) broadcastingStartedAtMs = System.currentTimeMillis()
         } else if (broadcastingFamilyId == familyId) {
             broadcastingFamilyId = null
             broadcastingStartedAtMs = null
         }
-
         sendPresenceUpdate()
     }
 
     private fun connectWebSocket() {
         if (!isStarted || isConnecting || webSocket != null) return
-
-        if (!networkObserver.isConnected()) {
-            scheduleReconnect()
-            return
-        }
-
+        if (!networkObserver.isConnected()) { scheduleReconnect(); return }
         val token = tokenManager.getToken()
-        if (token.isNullOrBlank()) {
-            scheduleReconnect()
-            return
-        }
+        if (token.isNullOrBlank()) { scheduleReconnect(); return }
 
         isConnecting = true
-
         val request = Request.Builder()
             .url(Constants.WS_URL)
             .header("Authorization", "Bearer $token")
             .build()
 
-        webSocket = okHttpClient.newWebSocket(
-            request,
-            object : WebSocketListener() {
-                override fun onOpen(webSocket: WebSocket, response: Response) {
-                    isConnecting = false
-                    startSenderLoop()
-                    startCleanupLoop()
-                    sendPresenceUpdate()
-                }
+        webSocket = okHttpClient.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                isConnecting = false
+                startSenderLoop()
+                startCleanupLoop()
+                sendPresenceUpdate()
+            }
 
-                override fun onMessage(webSocket: WebSocket, text: String) {
-                    handleIncomingPresence(text)
-                }
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                handleIncomingMessage(text)
+            }
 
-                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    isConnecting = false
-                    clearSocketAndLoops()
-                    scheduleReconnect()
-                }
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                isConnecting = false
+                clearSocketAndLoops()
+                scheduleReconnect()
+            }
 
-                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    isConnecting = false
-                    clearSocketAndLoops()
-                    scheduleReconnect()
-                }
-            },
-        )
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                isConnecting = false
+                clearSocketAndLoops()
+                scheduleReconnect()
+            }
+        })
     }
 
     private fun startSenderLoop() {
@@ -161,23 +134,30 @@ class LivePresenceManager @Inject constructor(
         cleanupJob = scope.launch {
             while (isStarted) {
                 val now = System.currentTimeMillis()
-                val filtered = _liveFamilyBadges.value.filterValues {
+
+                val freshBadges = _liveFamilyBadges.value.filterValues {
                     now - it.lastSeenAtMs <= Constants.WS_OFFLINE_THRESHOLD_MS
                 }
-                if (filtered.size != _liveFamilyBadges.value.size) {
-                    _liveFamilyBadges.value = filtered
+                if (freshBadges.size != _liveFamilyBadges.value.size) {
+                    _liveFamilyBadges.value = freshBadges
                 }
-                kotlinx.coroutines.delay(1000L)
+
+                val freshPresences = _memberPresences.value.filterValues {
+                    now - it.lastSeenAtMs <= Constants.WS_OFFLINE_THRESHOLD_MS
+                }
+                if (freshPresences.size != _memberPresences.value.size) {
+                    _memberPresences.value = freshPresences
+                }
+
+                kotlinx.coroutines.delay(Constants.WS_CLEANUP_INTERVAL_MS)
             }
         }
     }
 
     private fun scheduleReconnect() {
-        if (!isStarted) return
-        if (reconnectJob?.isActive == true) return
-
+        if (!isStarted || reconnectJob?.isActive == true) return
         reconnectJob = scope.launch {
-            kotlinx.coroutines.delay(1_500L)
+            kotlinx.coroutines.delay(Constants.WS_RECONNECT_DELAY_MS)
             connectWebSocket()
         }
     }
@@ -186,92 +166,102 @@ class LivePresenceManager @Inject constructor(
         webSocket = null
         senderJob?.cancel()
         senderJob = null
+        cleanupJob?.cancel()
+        cleanupJob = null
     }
 
     private fun sendPresenceUpdate() {
         val socket = webSocket ?: return
+        val location = locationProvider.location.value
         val familyId = broadcastingFamilyId
-        val isStreaming = familyId != null
 
         val streamingObject = JSONObject().apply {
-            put("active", isStreaming)
+            put("active", familyId != null)
             put("familyId", familyId ?: JSONObject.NULL)
             put(
                 "startedAt",
-                (broadcastingStartedAtMs?.let { Instant.ofEpochMilli(it).toString() })
+                broadcastingStartedAtMs?.let { Instant.ofEpochMilli(it).toString() }
                     ?: JSONObject.NULL,
             )
         }
 
-        val metadataObject = JSONObject().apply {
-            put("streaming", streamingObject)
-        }
-
-        val payload = JSONObject().apply {
-            put("name", currentUserName)
-            put("latitude", 0.0)
-            put("longitude", 0.0)
-            put("rotation", 0.0)
-            put("batteryLevel", 0)
-            put("isCharging", false)
-            put("internetStatus", toContractInternetStatus())
-            put("metadata", metadataObject)
-        }
-
         val envelope = JSONObject().apply {
             put("type", "update_presence")
-            put("payload", payload)
+            put("payload", JSONObject().apply {
+                put("name", currentUserName)
+                put("latitude", location?.latitude ?: 0.0)
+                put("longitude", location?.longitude ?: 0.0)
+                put("rotation", orientationSensorManager.heading.value.toDouble())
+                put("batteryLevel", batteryInfoProvider.getLevel())
+                put("isCharging", batteryInfoProvider.isCharging())
+                put("internetStatus", resolveInternetStatus())
+                put("metadata", JSONObject().apply { put("streaming", streamingObject) })
+            })
             put("timestamp", Instant.now().toString())
         }
 
         socket.send(envelope.toString())
     }
 
-    private fun toContractInternetStatus(): String {
-        return if (networkObserver.getNetworkType() == "wifi") "wifi" else "mobile"
+    private fun resolveInternetStatus(): String {
+        val type = networkObserver.getNetworkType()
+        return if (type == "wifi") "wifi" else "mobile"
     }
 
-    private fun handleIncomingPresence(raw: String) {
+    private fun handleIncomingMessage(raw: String) {
         val root = runCatching { JSONObject(raw) }.getOrNull() ?: return
-
-        val type = root.optString("type")
-        if (type != "member_presence_updated") {
-            return
+        when (root.optString("type")) {
+            "member_presence_updated" -> handlePresenceUpdate(root)
         }
+    }
 
+    private fun handlePresenceUpdate(root: JSONObject) {
         val payload = root.optJSONObject("payload") ?: return
+        val now = System.currentTimeMillis()
+
+        val userId = payload.optInt("userId", -1).takeIf { it > 0 } ?: return
+        val presence = MemberPresence(
+            userId = userId,
+            email = payload.optString("email"),
+            fullName = payload.optString("fullName").ifBlank { payload.optString("name") },
+            latitude = payload.optDouble("latitude", 0.0),
+            longitude = payload.optDouble("longitude", 0.0),
+            rotation = payload.optDouble("rotation", 0.0).toFloat(),
+            batteryLevel = payload.optInt("batteryLevel", 0),
+            isCharging = payload.optBoolean("isCharging", false),
+            internetStatus = payload.optString("internetStatus", "mobile"),
+            lastSeenAtMs = now,
+        )
+        _memberPresences.value = _memberPresences.value + (userId to presence)
+
         val metadata = payload.extractMetadata() ?: return
         val streaming = metadata.optJSONObject("streaming") ?: return
-
-        val familyId = streaming.optInt("familyId", -1)
-        if (familyId <= 0) return
-
-        val active = streaming.optBoolean("active", false)
-
-        if (!active) {
-            _liveFamilyBadges.value = _liveFamilyBadges.value - familyId
+        val streamFamilyId = streaming.optInt("familyId", -1).takeIf { it > 0 } ?: run {
+            if (streaming.optBoolean("active", false).not()) {
+                // active=false with no familyId — find and remove any badge for this broadcaster
+                _liveFamilyBadges.value = _liveFamilyBadges.value.filterValues {
+                    it.broadcasterIdentity != userId.toString()
+                }
+            }
             return
         }
 
-        val now = System.currentTimeMillis()
+        if (!streaming.optBoolean("active", false)) {
+            _liveFamilyBadges.value = _liveFamilyBadges.value - streamFamilyId
+            return
+        }
 
         val startedAtMs = streaming.optString("startedAt")
             .takeIf { it.isNotBlank() }
-            ?.let { timestamp -> runCatching { Instant.parse(timestamp).toEpochMilli() }.getOrNull() }
-
-        val broadcasterName = payload.optString("fullName").ifBlank {
-            payload.optString("name").ifBlank { null }
-        }
-
-        val broadcasterIdentity = payload.opt("userId")?.toString()?.ifBlank { null }
+            ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 
         _liveFamilyBadges.value = _liveFamilyBadges.value.toMutableMap().apply {
             put(
-                familyId,
+                streamFamilyId,
                 LiveBadge(
-                    familyId = familyId,
-                    broadcasterName = broadcasterName,
-                    broadcasterIdentity = broadcasterIdentity,
+                    familyId = streamFamilyId,
+                    broadcasterName = presence.fullName.ifBlank { null },
+                    broadcasterIdentity = userId.toString(),
                     startedAtMs = startedAtMs,
                     lastSeenAtMs = now,
                 ),
@@ -280,12 +270,8 @@ class LivePresenceManager @Inject constructor(
     }
 
     private fun JSONObject.extractMetadata(): JSONObject? {
-        val metadataObj = optJSONObject("metadata")
-        if (metadataObj != null) return metadataObj
-
-        val metadataText = optString("metadata")
-        if (metadataText.isBlank()) return null
-
-        return runCatching { JSONObject(metadataText) }.getOrNull()
+        optJSONObject("metadata")?.let { return it }
+        val text = optString("metadata").takeIf { it.isNotBlank() } ?: return null
+        return runCatching { JSONObject(text) }.getOrNull()
     }
 }
