@@ -3,6 +3,7 @@ package com.nimons360.app.ui.home
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.os.bundleOf
@@ -37,6 +38,10 @@ class HomeFragment : Fragment() {
     private val discoverAdapter = DiscoverFamiliesAdapter { family ->
         navigateToFamilyDetail(family.id, family.name)
     }
+
+    private val refreshOverlayZ by lazy { 24f * resources.displayMetrics.density }
+    private var pullStartY = 0f
+    private var isPullOverlayActive = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -73,6 +78,18 @@ class HomeFragment : Fragment() {
         binding.cardTopBrand.bringToFront()
     }
 
+    private fun updateRefreshLayer(isRefreshing: Boolean) {
+        if (isRefreshing) {
+            binding.swipeRefresh.translationZ = refreshOverlayZ
+            binding.swipeRefresh.bringToFront()
+            binding.cardTopBrand.translationZ = -1f
+        } else {
+            binding.swipeRefresh.translationZ = 0f
+            binding.cardTopBrand.translationZ = 0f
+            binding.cardTopBrand.bringToFront()
+        }
+    }
+
     private fun setupAvatar() {
         binding.tvAvatar.setOnClickListener {
             val extras = FragmentNavigatorExtras(
@@ -106,7 +123,43 @@ class HomeFragment : Fragment() {
         binding.swipeRefresh.setColorSchemeColors(
             ContextCompat.getColor(requireContext(), R.color.primary)
         )
-        binding.swipeRefresh.setOnRefreshListener { viewModel.refresh() }
+
+        binding.scrollContent.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    pullStartY = event.y
+                    val atTop = !binding.scrollContent.canScrollVertically(-1)
+                    if (!binding.swipeRefresh.isRefreshing && atTop) {
+                        isPullOverlayActive = true
+                        updateRefreshLayer(true)
+                    }
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    val pullingDown = event.y - pullStartY > 0f
+                    val atTop = !binding.scrollContent.canScrollVertically(-1)
+                    if (!binding.swipeRefresh.isRefreshing && pullingDown && atTop && !isPullOverlayActive) {
+                        isPullOverlayActive = true
+                        updateRefreshLayer(true)
+                    }
+                }
+
+                MotionEvent.ACTION_UP,
+                MotionEvent.ACTION_CANCEL -> {
+                    if (!binding.swipeRefresh.isRefreshing && isPullOverlayActive) {
+                        isPullOverlayActive = false
+                        updateRefreshLayer(false)
+                    }
+                }
+            }
+            false
+        }
+
+        binding.swipeRefresh.setOnRefreshListener {
+            isPullOverlayActive = false
+            updateRefreshLayer(true)
+            viewModel.refresh()
+        }
     }
 
     private fun playEntranceMotion() {
@@ -134,11 +187,15 @@ class HomeFragment : Fragment() {
     }
 
     private fun showLoading() {
+        isPullOverlayActive = false
         binding.swipeRefresh.isRefreshing = true
+        updateRefreshLayer(true)
     }
 
     private fun showContent(state: HomeUiState.Success) {
+        isPullOverlayActive = false
         binding.swipeRefresh.isRefreshing = false
+        updateRefreshLayer(false)
 
         myFamiliesAdapter.submitList(state.myFamilies)
         discoverAdapter.submitList(state.discoverFamilies)
@@ -151,7 +208,9 @@ class HomeFragment : Fragment() {
     }
 
     private fun showError(message: String) {
+        isPullOverlayActive = false
         binding.swipeRefresh.isRefreshing = false
+        updateRefreshLayer(false)
         Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
             .setAction(R.string.retry) { viewModel.refresh() }
             .show()

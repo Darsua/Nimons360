@@ -685,6 +685,7 @@ class FamilyDetailFragment : Fragment() {
                 }
             } else {
                 Surface(
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     shadowElevation = 1.dp
