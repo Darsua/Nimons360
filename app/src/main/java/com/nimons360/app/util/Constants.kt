@@ -17,4 +17,6 @@ object Constants {
 
     const val WS_PRESENCE_INTERVAL_MS = 1000L
     const val WS_OFFLINE_THRESHOLD_MS = 5000L
+    const val WS_CLEANUP_INTERVAL_MS = 1000L
+    const val WS_RECONNECT_DELAY_MS = 1500L
 }
