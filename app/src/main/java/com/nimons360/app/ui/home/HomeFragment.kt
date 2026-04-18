@@ -128,19 +128,23 @@ class HomeFragment : Fragment() {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     pullStartY = event.y
-                    val atTop = !binding.scrollContent.canScrollVertically(-1)
-                    if (!binding.swipeRefresh.isRefreshing && atTop) {
-                        isPullOverlayActive = true
-                        updateRefreshLayer(true)
-                    }
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    val pullingDown = event.y - pullStartY > 0f
+                    val dragDeltaY = event.y - pullStartY
+                    val pullingDown = dragDeltaY > 6f
                     val atTop = !binding.scrollContent.canScrollVertically(-1)
                     if (!binding.swipeRefresh.isRefreshing && pullingDown && atTop && !isPullOverlayActive) {
                         isPullOverlayActive = true
                         updateRefreshLayer(true)
+                    } else if (
+                        !binding.swipeRefresh.isRefreshing &&
+                        isPullOverlayActive &&
+                        (!pullingDown || !atTop)
+                    ) {
+                        // restore normal z-order as soon as we are not doing a valid pull-to-refresh gesture.
+                        isPullOverlayActive = false
+                        updateRefreshLayer(false)
                     }
                 }
 
