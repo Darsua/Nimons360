@@ -33,3 +33,10 @@ data class FamilyMember(
     val email: String,
     val joinedAt: String?
 )
+
+data class Family(
+    val id: Int,
+    val name: String,
+    val iconUrl: String,
+    val isPinned: Boolean = false
+)

@@ -3,10 +3,12 @@ package com.nimons360.app.data.repository
 import com.nimons360.app.data.remote.api.Nimons360Api
 import com.nimons360.app.data.remote.dto.DiscoverFamilyDto
 import com.nimons360.app.data.remote.dto.FamilyDetailDto
+import com.nimons360.app.data.remote.dto.FamilyDto
 import com.nimons360.app.data.remote.dto.JoinFamilyRequest
 import com.nimons360.app.data.remote.dto.LeaveFamilyRequest
 import com.nimons360.app.data.remote.dto.MyFamilyDto
 import com.nimons360.app.domain.model.DiscoverFamily
+import com.nimons360.app.domain.model.Family
 import com.nimons360.app.domain.model.FamilyDetail
 import com.nimons360.app.domain.model.FamilyMember
 import com.nimons360.app.domain.model.MyFamily
@@ -16,6 +18,10 @@ import javax.inject.Inject
 class FamilyRepositoryImpl @Inject constructor(
     private val api: Nimons360Api
 ) : FamilyRepository {
+
+    override suspend fun getAllFamilies(): Result<List<Family>> = safeApiCall {
+        api.getAllFamilies().data.map { it.toDomain() }
+    }
 
     override suspend fun getMyFamilies(): Result<List<MyFamily>> = safeApiCall {
         api.getMyFamilies().data.map { it.toDomain() }
@@ -73,5 +79,11 @@ class FamilyRepositoryImpl @Inject constructor(
                 joinedAt = it.joinedAt
             )
         }
+    )
+
+    private fun FamilyDto.toDomain() = Family(
+        id = id,
+        name = name,
+        iconUrl = iconUrl
     )
 }

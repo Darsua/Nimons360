@@ -1,10 +1,12 @@
 package com.nimons360.app.data.repository
 
 import com.nimons360.app.domain.model.DiscoverFamily
+import com.nimons360.app.domain.model.Family
 import com.nimons360.app.domain.model.FamilyDetail
 import com.nimons360.app.domain.model.MyFamily
 
 interface FamilyRepository {
+    suspend fun getAllFamilies(): Result<List<Family>>
     suspend fun getMyFamilies(): Result<List<MyFamily>>
     suspend fun discoverFamilies(): Result<List<DiscoverFamily>>
     suspend fun getFamilyDetail(familyId: Int): Result<FamilyDetail>
