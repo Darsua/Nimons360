@@ -38,7 +38,17 @@ class MapViewModel @Inject constructor(
 
     val currentLocation = locationProvider.location
     val compassHeading = orientationSensorManager.heading
-    val isGpsEnabled = locationProvider.isGpsEnabled
+
+    val gpsBannerState: StateFlow<GpsBannerState> = combine(
+        locationProvider.isGpsEnabled,
+        locationProvider.location,
+    ) { enabled, location ->
+        when {
+            enabled -> GpsBannerState.Hidden
+            location == null -> GpsBannerState.OffNoLocation
+            else -> GpsBannerState.OffHasLocation
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GpsBannerState.Hidden)
 
     val favoriteLocations: StateFlow<List<FavoriteLocationEntity>> = favoriteLocationDao.getAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -81,21 +91,39 @@ class MapViewModel @Inject constructor(
         livePresenceManager.memberPresences,
         _selectedFamilyId,
         _myFamilies,
-        _searchQuery,
-    ) { presences, selectedId, families, query ->
-        val familyFiltered = if (selectedId == null) {
-            presences
-        } else {
+    ) { presences, selectedId, families ->
+        val withLocation = presences.filter { (_, p) -> p.latitude != 0.0 || p.longitude != 0.0 }
+        if (selectedId == null) withLocation
+        else {
             val family = families.find { it.id == selectedId }
-            if (family == null) presences
-            else presences.filter { (_, p) -> p.fullName in family.memberNames }
-        }
-        if (query.isBlank()) familyFiltered
-        else familyFiltered.filter { (_, p) ->
-            p.fullName.contains(query, ignoreCase = true) ||
-                p.email.contains(query, ignoreCase = true)
+            if (family == null) withLocation
+            else withLocation.filter { (_, p) -> p.fullName in family.memberNames }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    val searchResults: StateFlow<List<SearchResult>> = combine(
+        visiblePresences,
+        favoriteLocations,
+        _searchQuery,
+    ) { presences, locations, query ->
+        if (query.isBlank()) return@combine emptyList()
+        val matchedMembers = presences.values.filter { p ->
+            p.fullName.contains(query, ignoreCase = true) || p.email.contains(query, ignoreCase = true)
+        }
+        val matchedLocations = locations.filter { l ->
+            l.name.contains(query, ignoreCase = true)
+        }
+        buildList {
+            if (matchedMembers.isNotEmpty()) {
+                add(SearchResult.Header("Members"))
+                matchedMembers.forEach { add(SearchResult.Member(it)) }
+            }
+            if (matchedLocations.isNotEmpty()) {
+                add(SearchResult.Header("Saved Locations"))
+                matchedLocations.forEach { add(SearchResult.Location(it)) }
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
         livePresenceManager.start()
@@ -152,4 +180,11 @@ class MapViewModel @Inject constructor(
 
     private val _selectedPresence = MutableStateFlow<MemberPresence?>(null)
     val selectedPresence: StateFlow<MemberPresence?> = _selectedPresence.asStateFlow()
+
+    private val _selectedFavoriteLocation = MutableStateFlow<FavoriteLocationEntity?>(null)
+    val selectedFavoriteLocation: StateFlow<FavoriteLocationEntity?> = _selectedFavoriteLocation.asStateFlow()
+
+    fun setSelectedFavoriteLocation(entity: FavoriteLocationEntity?) {
+        _selectedFavoriteLocation.value = entity
+    }
 }
