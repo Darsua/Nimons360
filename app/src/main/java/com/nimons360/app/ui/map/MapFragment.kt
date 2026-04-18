@@ -13,7 +13,7 @@ import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
@@ -24,7 +24,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.chip.Chip
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+
 import com.google.android.material.snackbar.Snackbar
 import com.nimons360.app.R
 import com.nimons360.app.data.local.db.entity.FavoriteLocationEntity
@@ -32,13 +32,16 @@ import com.nimons360.app.databinding.FragmentMapBinding
 import com.nimons360.app.domain.model.MemberPresence
 import com.nimons360.app.domain.model.MyFamily
 import com.nimons360.app.util.LocationProvider
+import com.nimons360.app.util.Constants
 import com.nimons360.app.util.OrientationSensorManager
+import kotlin.math.abs
 import com.nimons360.app.util.toAvatarColor
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
@@ -60,14 +63,28 @@ class MapFragment : Fragment() {
     private val favoriteMarkers = mutableMapOf<Int, Marker>()
     private var currentUserMarker: Marker? = null
     private var selfPresenceSnapshot: MemberPresence? = null
+    private var hasAutocentered = false
+    private var isPlacementMode = false
+    private var lastArrowHeading = Float.NaN
 
-    private val searchResultAdapter = SearchResultAdapter { presence ->
-        binding.searchView.hide()
-        binding.searchBar.setText(presence.fullName)
-        binding.mapView.controller.animateTo(GeoPoint(presence.latitude, presence.longitude))
-        viewModel.setSelectedPresence(presence)
-        MemberInfoBottomSheet().show(childFragmentManager, MemberInfoBottomSheet.TAG)
+    private val placementBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = exitPlacementMode()
     }
+
+    private val searchResultAdapter = SearchResultAdapter(
+        onMemberClick = { presence ->
+            binding.searchView.hide()
+            binding.searchBar.setText(presence.fullName)
+            binding.mapView.controller.animateTo(GeoPoint(presence.latitude, presence.longitude))
+            viewModel.setSelectedPresence(presence)
+            MemberInfoBottomSheet().show(childFragmentManager, MemberInfoBottomSheet.TAG)
+        },
+        onLocationClick = { entity ->
+            binding.searchView.hide()
+            binding.searchBar.setText(entity.name)
+            binding.mapView.controller.animateTo(GeoPoint(entity.latitude, entity.longitude))
+        },
+    )
 
     private val locationPermissions = arrayOf(
         Manifest.permission.ACCESS_FINE_LOCATION,
@@ -103,6 +120,7 @@ class MapFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, placementBackCallback)
         setupMap()
         setupSearch()
         setupFab()
@@ -115,13 +133,21 @@ class MapFragment : Fragment() {
         binding.mapView.apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
-            controller.setZoom(15.0)
-            controller.setCenter(GeoPoint(-6.8915, 107.6107))
+            minZoomLevel = Constants.MAP_MIN_ZOOM
+            setScrollableAreaLimitDouble(
+                BoundingBox(
+                    Constants.MAP_MAX_SCROLL_LAT, Constants.MAP_MAX_SCROLL_LNG,
+                    -Constants.MAP_MAX_SCROLL_LAT, -Constants.MAP_MAX_SCROLL_LNG,
+                )
+            )
+            controller.setZoom(Constants.MAP_DEFAULT_ZOOM)
+            controller.setCenter(GeoPoint(Constants.MAP_DEFAULT_LAT, Constants.MAP_DEFAULT_LNG))
             addMapEventsOverlay()
         }
     }
 
     private fun setupSearch() {
+        binding.rvSearchResults.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(requireContext())
         binding.rvSearchResults.adapter = searchResultAdapter
         binding.searchView.setupWithSearchBar(binding.searchBar)
         binding.searchView.editText.doOnTextChanged { text, _, _, _ ->
@@ -137,11 +163,7 @@ class MapFragment : Fragment() {
     private fun MapView.addMapEventsOverlay() {
         val receiver = object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint?) = false
-            override fun longPressHelper(p: GeoPoint?): Boolean {
-                p ?: return false
-                showNameLocationDialog(p)
-                return true
-            }
+            override fun longPressHelper(p: GeoPoint?) = false
         }
         overlays.add(MapEventsOverlay(receiver))
     }
@@ -149,6 +171,40 @@ class MapFragment : Fragment() {
     private fun setupGpsBanner() {
         binding.btnEnableGps.setOnClickListener {
             startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        }
+    }
+
+    private fun updateGpsBanner(state: GpsBannerState) {
+        when (state) {
+            GpsBannerState.Hidden -> {
+                binding.bannerGpsOff.isVisible = false
+            }
+            GpsBannerState.OffNoLocation -> {
+                binding.bannerGpsOff.isVisible = true
+                binding.bannerGpsOff.setCardBackgroundColor(
+                    ContextCompat.getColor(requireContext(), R.color.error)
+                )
+                binding.tvGpsBannerMessage.setText(R.string.map_gps_off_message)
+                binding.tvGpsBannerMessage.setTextColor(
+                    ContextCompat.getColor(requireContext(), R.color.on_error)
+                )
+                binding.btnEnableGps.setTextColor(
+                    ContextCompat.getColor(requireContext(), R.color.on_error)
+                )
+            }
+            GpsBannerState.OffHasLocation -> {
+                binding.bannerGpsOff.isVisible = true
+                binding.bannerGpsOff.setCardBackgroundColor(
+                    ContextCompat.getColor(requireContext(), R.color.tertiary_container)
+                )
+                binding.tvGpsBannerMessage.setText(R.string.map_gps_paused_message)
+                binding.tvGpsBannerMessage.setTextColor(
+                    ContextCompat.getColor(requireContext(), R.color.on_tertiary_container)
+                )
+                binding.btnEnableGps.setTextColor(
+                    ContextCompat.getColor(requireContext(), R.color.on_tertiary_container)
+                )
+            }
         }
     }
 
@@ -166,9 +222,74 @@ class MapFragment : Fragment() {
 
         binding.fabRecenter.setOnClickListener {
             viewModel.currentLocation.value?.let { loc ->
-                binding.mapView.controller.animateTo(GeoPoint(loc.latitude, loc.longitude))
+                binding.mapView.controller.animateTo(
+                    GeoPoint(loc.latitude, loc.longitude),
+                    Constants.MAP_AUTOCENTER_ZOOM,
+                    null,
+                )
             }
         }
+
+        binding.fabAddLocation.setOnClickListener { enterPlacementMode() }
+
+        binding.btnPlacementConfirm.setOnClickListener {
+            val name = binding.etPlacementName.text?.toString()?.trim().orEmpty()
+            if (name.isEmpty()) {
+                binding.tilPlacementName.error = getString(R.string.name_required)
+                return@setOnClickListener
+            }
+            binding.tilPlacementName.error = null
+            val crosshairX = binding.mapView.width / 2
+            val crosshairY = binding.cardPlacementPanel.top / 2
+            val geoPoint = binding.mapView.projection.fromPixels(crosshairX, crosshairY) as GeoPoint
+            viewModel.saveFavoriteLocation(name, geoPoint.latitude, geoPoint.longitude)
+            exitPlacementMode()
+        }
+
+        binding.btnPlacementCancel.setOnClickListener { exitPlacementMode() }
+    }
+
+    private fun enterPlacementMode() {
+        isPlacementMode = true
+        placementBackCallback.isEnabled = true
+        // Hide navbar so panel can use the full bottom area
+        activity?.findViewById<View>(R.id.bottom_navigation)?.isVisible = false
+        setPanelBottomMargin(dpToPx(Constants.MAP_PLACEMENT_PANEL_MARGIN_BOTTOM_ACTIVE_DP))
+        binding.etPlacementName.text?.clear()
+        binding.tilPlacementName.error = null
+        binding.cardPlacementPanel.isVisible = true
+        binding.fabRecenter.isVisible = false
+        binding.fabAddLocation.isVisible = false
+        binding.hsvFamilyFilters.isVisible = false
+        binding.searchBar.isVisible = false
+        binding.cardPlacementPanel.post {
+            if (!isPlacementMode) return@post
+            val visibleCentreY = binding.cardPlacementPanel.top / 2f
+            val mapCentreY = binding.mapView.height / 2f
+            binding.ivCrosshair.translationY = visibleCentreY - mapCentreY
+            binding.ivCrosshair.isVisible = true
+        }
+    }
+
+    private fun exitPlacementMode() {
+        isPlacementMode = false
+        placementBackCallback.isEnabled = false
+        binding.ivCrosshair.translationY = 0f
+        binding.ivCrosshair.isVisible = false
+        binding.cardPlacementPanel.isVisible = false
+        setPanelBottomMargin(dpToPx(Constants.MAP_PLACEMENT_PANEL_MARGIN_BOTTOM_DP))
+        binding.fabRecenter.isVisible = true
+        binding.fabAddLocation.isVisible = true
+        binding.hsvFamilyFilters.isVisible = true
+        binding.searchBar.isVisible = true
+        // fab_create_family is always GONE on mapFragment — MainActivity owns its visibility
+        activity?.findViewById<View>(R.id.bottom_navigation)?.isVisible = true
+    }
+
+    private fun setPanelBottomMargin(px: Int) {
+        (binding.cardPlacementPanel.layoutParams as? ViewGroup.MarginLayoutParams)
+            ?.bottomMargin = px
+        binding.cardPlacementPanel.requestLayout()
     }
 
     private fun checkAndRequestPermission() {
@@ -185,9 +306,10 @@ class MapFragment : Fragment() {
     ) == PackageManager.PERMISSION_GRANTED
 
     private fun initCurrentUserMarker() {
+        val primaryColor = ContextCompat.getColor(requireContext(), R.color.primary)
         val marker = Marker(binding.mapView).apply {
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-            icon = BitmapDrawable(resources, createUserBitmap())
+            icon = BitmapDrawable(resources, createPinBitmap(primaryColor, 0f, ::drawPersonInner))
             infoWindow = null
             setOnMarkerClickListener { _, _ ->
                 selfPresenceSnapshot?.let { presence ->
@@ -207,25 +329,22 @@ class MapFragment : Fragment() {
                 launch { viewModel.currentLocation.collect { onLocationChanged() } }
                 launch { viewModel.compassHeading.collect { heading -> updateUserMarkerHeading(heading) } }
                 launch { viewModel.selfPresence.collect { selfPresenceSnapshot = it } }
-                launch { viewModel.isGpsEnabled.collect { enabled -> binding.bannerGpsOff.isVisible = !enabled } }
+                launch { viewModel.gpsBannerState.collect { updateGpsBanner(it) } }
                 launch { viewModel.visiblePresences.collect { updateMemberMarkers(it) } }
                 launch { viewModel.myFamilies.collect { buildFamilyChips(it) } }
                 launch { viewModel.favoriteLocations.collect { updateFavoriteMarkers(it) } }
                 launch {
-                    combine(viewModel.visiblePresences, viewModel.searchQuery) { presences, query ->
-                        Pair(presences.values.toList(), query)
+                    combine(viewModel.searchResults, viewModel.searchQuery) { results, query ->
+                        Pair(results, query)
                     }.collect { (results, query) ->
                         val isSearchActive = query.isNotBlank()
                         val hasResults = results.isNotEmpty()
                         binding.rvSearchResults.isVisible = isSearchActive && hasResults
                         binding.tvNoSearchResults.isVisible = isSearchActive && !hasResults
                         if (isSearchActive && !hasResults) {
-                            binding.tvNoSearchResults.text = getString(
-                                R.string.map_no_members_found,
-                                query,
-                            )
+                            binding.tvNoSearchResults.text = getString(R.string.map_no_results_found, query)
                         }
-                        if (isSearchActive) searchResultAdapter.submitList(results)
+                        searchResultAdapter.submitList(if (isSearchActive) results else emptyList())
                     }
                 }
             }
@@ -239,13 +358,19 @@ class MapFragment : Fragment() {
             position = geoPoint
             binding.mapView.invalidate()
         }
+        if (!hasAutocentered) {
+            hasAutocentered = true
+            binding.mapView.controller.animateTo(geoPoint, Constants.MAP_AUTOCENTER_ZOOM, null)
+        }
     }
 
     private fun updateUserMarkerHeading(heading: Float) {
-        currentUserMarker?.apply {
-            rotation = -heading  // osmdroid rotates clockwise; negate to align with compass azimuth
-            binding.mapView.invalidate()
-        }
+        val marker = currentUserMarker ?: return
+        if (!lastArrowHeading.isNaN() && abs(heading - lastArrowHeading) < Constants.MAP_PIN_ARROW_HEADING_THRESHOLD_DEG) return
+        lastArrowHeading = heading
+        val primaryColor = ContextCompat.getColor(requireContext(), R.color.primary)
+        marker.icon = BitmapDrawable(resources, createPinBitmap(primaryColor, heading, ::drawPersonInner))
+        binding.mapView.invalidate()
     }
 
     private fun updateMemberMarkers(presences: Map<Int, MemberPresence>) {
@@ -255,22 +380,26 @@ class MapFragment : Fragment() {
         }
 
         presences.forEach { (userId, presence) ->
+            val initial = presence.fullName.firstOrNull()?.uppercaseChar() ?: '?'
+            val color = presence.fullName.toAvatarColor()
             val existing = memberMarkers[userId]
             if (existing != null) {
                 existing.position = GeoPoint(presence.latitude, presence.longitude)
-                existing.rotation = -presence.rotation
+                existing.icon = BitmapDrawable(
+                    resources,
+                    createPinBitmap(color, presence.rotation) { canvas, paint, cx, cy, cr ->
+                        drawLetterInner(canvas, paint, cx, cy, cr, initial)
+                    }
+                )
             } else {
                 val marker = Marker(binding.mapView).apply {
                     position = GeoPoint(presence.latitude, presence.longitude)
-                    rotation = -presence.rotation
-                    // Circle center is at (arrowH + circleSize/2) within the (circleSize + arrowH) tall bitmap
-                    setAnchor(Marker.ANCHOR_CENTER, 26f / 44f)
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                     icon = BitmapDrawable(
                         resources,
-                        createMemberBitmap(
-                            initial = presence.fullName.firstOrNull()?.uppercaseChar() ?: '?',
-                            color = presence.fullName.toAvatarColor(),
-                        )
+                        createPinBitmap(color, presence.rotation) { canvas, paint, cx, cy, cr ->
+                            drawLetterInner(canvas, paint, cx, cy, cr, initial)
+                        }
                     )
                     setOnMarkerClickListener { _, _ ->
                         viewModel.setSelectedPresence(presence)
@@ -299,7 +428,8 @@ class MapFragment : Fragment() {
                 icon = BitmapDrawable(resources, createFavoriteBitmap())
                 title = entity.name
                 setOnMarkerClickListener { _, _ ->
-                    showDeleteFavoriteDialog(entity)
+                    viewModel.setSelectedFavoriteLocation(entity)
+                    FavoriteLocationBottomSheet().show(childFragmentManager, FavoriteLocationBottomSheet.TAG)
                     true
                 }
             }
@@ -355,33 +485,7 @@ class MapFragment : Fragment() {
         }
     }
 
-    private fun showNameLocationDialog(point: GeoPoint) {
-        val input = EditText(requireContext()).apply {
-            hint = getString(R.string.map_location_name_hint)
-            setPadding(48, 24, 48, 8)
-        }
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.map_name_this_location)
-            .setView(input)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.map_save_location) { _, _ ->
-                val name = input.text.toString().trim()
-                if (name.isNotEmpty()) {
-                    viewModel.saveFavoriteLocation(name, point.latitude, point.longitude)
-                }
-            }
-            .show()
-    }
 
-    private fun showDeleteFavoriteDialog(entity: FavoriteLocationEntity) {
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(entity.name)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.map_delete_favorite) { _, _ ->
-                viewModel.deleteFavoriteLocation(entity)
-            }
-            .show()
-    }
 
     private fun showPermissionRationale() {
         Snackbar.make(binding.root, R.string.map_permission_rationale, Snackbar.LENGTH_LONG)
@@ -405,63 +509,89 @@ class MapFragment : Fragment() {
 
     // region Bitmap helpers
 
-    private fun createUserBitmap(): Bitmap {
-        val size = dpToPx(40)
+    /**
+     * Square bitmap with circle at center. Arrow is pre-rotated by [arrowRotationDeg] using
+     * canvas rotation so the circle+letter never rotates — only the arrow points in direction.
+     * Marker.rotation must be 0 for all callers.
+     */
+    private fun createPinBitmap(
+        color: Int,
+        arrowRotationDeg: Float,
+        drawInner: (canvas: Canvas, paint: Paint, cx: Float, cy: Float, cr: Float) -> Unit,
+    ): Bitmap {
+        val b = dpToPx(Constants.MAP_PIN_BORDER_DP).toFloat()
+        val cr = dpToPx(Constants.MAP_PIN_CIRCLE_RADIUS_DP).toFloat()
+        val ah = dpToPx(Constants.MAP_PIN_ARROW_HEIGHT_DP).toFloat()
+        val aw = dpToPx(Constants.MAP_PIN_ARROW_HALF_WIDTH_DP).toFloat()
+
+        // Square: must fit arrow tip in any rotation direction
+        val half = cr + b + ah + b
+        val size = (half * 2).toInt()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        // Circle background
-        paint.color = ContextCompat.getColor(requireContext(), R.color.primary)
-        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+        val cx = half
+        val cy = half  // circle centre is at bitmap centre
 
-        // Arrow pointing up (north); rotation is applied via Marker.rotation
-        paint.color = ContextCompat.getColor(requireContext(), R.color.on_primary)
-        val half = size / 2f
-        val arrowPath = android.graphics.Path().apply {
-            moveTo(half, size * 0.15f)
-            lineTo(size * 0.35f, size * 0.72f)
-            lineTo(half, size * 0.58f)
-            lineTo(size * 0.65f, size * 0.72f)
+        // White border — circle
+        paint.color = 0xFFFFFFFF.toInt()
+        canvas.drawCircle(cx, cy, cr + b, paint)
+
+        // Arrow drawn with rotation applied around circle centre
+        canvas.save()
+        canvas.rotate(arrowRotationDeg, cx, cy)
+
+        // White border — arrow (tip b above colored tip, sides b wider, base at circle edge)
+        paint.color = 0xFFFFFFFF.toInt()
+        canvas.drawPath(android.graphics.Path().apply {
+            moveTo(cx, cy - cr - ah - b)
+            lineTo(cx - aw - b, cy - cr - b)
+            lineTo(cx + aw + b, cy - cr - b)
             close()
-        }
-        canvas.drawPath(arrowPath, paint)
+        }, paint)
 
+        canvas.restore()
+
+        // Colored circle — drawn after white arrow so it cleanly covers the arrow's base
+        paint.color = color
+        canvas.drawCircle(cx, cy, cr, paint)
+
+        canvas.save()
+        canvas.rotate(arrowRotationDeg, cx, cy)
+
+        // Colored arrow — base offset by b to match white arrow's base position
+        paint.color = color
+        canvas.drawPath(android.graphics.Path().apply {
+            moveTo(cx, cy - cr - ah)
+            lineTo(cx - aw, cy - cr - b)
+            lineTo(cx + aw, cy - cr - b)
+            close()
+        }, paint)
+
+        canvas.restore()
+
+        drawInner(canvas, paint, cx, cy, cr)
         return bitmap
     }
 
-    private fun createMemberBitmap(initial: Char, color: Int): Bitmap {
-        val circleSize = dpToPx(36)
-        val arrowH = dpToPx(8)
-        val arrowHalfW = dpToPx(5)
-        val width = circleSize
-        val height = circleSize + arrowH
-
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-        val cx = width / 2f
-        val cy = arrowH + circleSize / 2f
-
-        paint.color = color
-
-        val arrowPath = android.graphics.Path().apply {
-            moveTo(cx, 0f)
-            lineTo(cx - arrowHalfW, arrowH.toFloat())
-            lineTo(cx + arrowHalfW, arrowH.toFloat())
-            close()
-        }
-        canvas.drawPath(arrowPath, paint)
-        canvas.drawCircle(cx, cy, circleSize / 2f, paint)
-
+    private fun drawLetterInner(canvas: Canvas, paint: Paint, cx: Float, cy: Float, cr: Float, letter: Char) {
         paint.color = 0xFFFFFFFF.toInt()
-        paint.textSize = circleSize * 0.42f
+        paint.textSize = cr * 0.85f
         paint.textAlign = Paint.Align.CENTER
         val textY = cy - (paint.descent() + paint.ascent()) / 2f
-        canvas.drawText(initial.toString(), cx, textY, paint)
+        canvas.drawText(letter.toString(), cx, textY, paint)
+    }
 
-        return bitmap
+    private fun drawPersonInner(canvas: Canvas, paint: Paint, cx: Float, cy: Float, cr: Float) {
+        paint.color = 0xFFFFFFFF.toInt()
+        // Head
+        canvas.drawCircle(cx, cy - cr * 0.22f, cr * 0.24f, paint)
+        // Body (shoulders ellipse, fits within circle bounds)
+        canvas.drawOval(
+            android.graphics.RectF(cx - cr * 0.34f, cy + cr * 0.06f, cx + cr * 0.34f, cy + cr * 0.58f),
+            paint,
+        )
     }
 
     private fun createFavoriteBitmap(): Bitmap {
@@ -505,5 +635,11 @@ class MapFragment : Fragment() {
         super.onDestroyView()
         binding.mapView.onDetach()
         _binding = null
+        if (isPlacementMode) {
+            activity?.findViewById<View>(R.id.bottom_navigation)?.isVisible = true
+        }
+        hasAutocentered = false
+        isPlacementMode = false
+        lastArrowHeading = Float.NaN
     }
 }

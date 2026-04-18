@@ -74,6 +74,7 @@
             android:gravity="center_vertical">
 
             <TextView
+                android:id="@+id/tv_gps_banner_message"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -135,6 +136,112 @@
 
     </com.google.android.material.search.SearchView>
 
+    <!-- Placement mode: crosshair pinned to map center -->
+    <ImageView
+        android:id="@+id/iv_crosshair"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:src="@drawable/ic_crosshair"
+        android:contentDescription="@null"
+        android:visibility="gone"
+        android:elevation="6dp"
+        app:tint="@color/primary"
+        app:layout_constraintTop_toTopOf="@id/map_view"
+        app:layout_constraintBottom_toBottomOf="@id/map_view"
+        app:layout_constraintStart_toStartOf="@id/map_view"
+        app:layout_constraintEnd_toEndOf="@id/map_view" />
+
+    <!-- Placement mode: bottom confirmation panel. Crosshair is offset upward by half
+         panel height at runtime so it stays centered in the visible map area. -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/card_placement_panel"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="96dp"
+        android:elevation="8dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="@color/surface_container_lowest"
+        app:cardCornerRadius="16dp"
+        app:strokeWidth="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="16dp"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:text="@string/map_placement_title"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:textColor="@color/on_surface"
+                android:fontFamily="@font/be_vietnam_pro" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="2dp"
+                android:text="@string/map_placement_subtitle"
+                android:textSize="13sp"
+                android:textColor="@color/on_surface_variant"
+                android:fontFamily="@font/be_vietnam_pro_regular" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/til_placement_name"
+                style="@style/Widget.Nimons360.TextInputLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="12dp"
+                android:hint="@string/map_location_name_hint">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/et_placement_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textCapSentences"
+                    android:maxLines="1"
+                    android:imeOptions="actionDone" />
+
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal"
+                android:gravity="end"
+                android:paddingHorizontal="8dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_placement_cancel"
+                    style="@style/Widget.Nimons360.Button.Tertiary"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/cancel"
+                    android:textColor="@color/on_surface_variant" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_placement_confirm"
+                    style="@style/Widget.Nimons360.Button.Tertiary"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/map_placement_confirm" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab_recenter"
         android:layout_width="wrap_content"
@@ -148,5 +255,19 @@
         app:tint="@color/primary"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fab_add_location"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
+        android:backgroundTint="@color/surface_container_lowest"
+        android:contentDescription="@string/map_save_location"
+        android:src="@drawable/ic_favorite"
+        app:elevation="8dp"
+        app:tint="@color/primary"
+        app:fabSize="mini"
+        app:layout_constraintBottom_toTopOf="@id/fab_recenter"
+        app:layout_constraintEnd_toEndOf="@id/fab_recenter" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

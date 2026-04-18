@@ -71,9 +71,14 @@
     <string name="map_permission_denied_permanent">Location permission is permanently denied. Enable it in Settings to use the map.</string>
     <string name="map_open_settings">Open Settings</string>
     <string name="map_no_members_found">No members found for "%1$s"</string>
+    <string name="map_no_results_found">No results found for \"%1$s\"</string>
     <string name="map_me">Me</string>
-    <string name="map_gps_off_message">Location is off · your pin won\'t appear on the map</string>
+    <string name="map_gps_off_message">Location is off — turn on to appear on the map</string>
+    <string name="map_gps_paused_message">Location paused · showing last known position</string>
     <string name="map_gps_turn_on">Turn On</string>
+    <string name="map_placement_title">Favorite a location</string>
+    <string name="map_placement_subtitle">Pan the map to position your pin, name it, then confirm.</string>
+    <string name="map_placement_confirm">Confirm</string>
 
     <!-- Families / Create -->
     <string name="create_family">Create Family</string>
