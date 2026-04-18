@@ -48,8 +48,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -214,7 +220,9 @@ class FamiliesFragment : Fragment() {
                                 @OptIn(ExperimentalFoundationApi::class)
                                 LazyColumn(
                                     state = listState,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .simpleVerticalScrollbar(listState),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     if (viewState.pinnedFamilies.isNotEmpty()) {
@@ -323,5 +331,42 @@ fun FamilyItemCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+fun Modifier.simpleVerticalScrollbar(
+    state: androidx.compose.foundation.lazy.LazyListState,
+    width: androidx.compose.ui.unit.Dp = 4.dp
+): Modifier {
+    val targetAlpha = if (state.isScrollInProgress) 1f else 0f
+    val duration = if (state.isScrollInProgress) 150 else 500
+
+    val alpha by animateFloatAsState(
+        targetValue = targetAlpha,
+        animationSpec = tween(durationMillis = duration)
+    )
+
+    return drawWithContent {
+        drawContent()
+
+        val firstVisibleElementIndex = state.layoutInfo.visibleItemsInfo.firstOrNull()?.index
+        if (firstVisibleElementIndex == null || state.layoutInfo.totalItemsCount == 0) return@drawWithContent
+
+        val totalItems = state.layoutInfo.totalItemsCount
+        val visibleItems = state.layoutInfo.visibleItemsInfo.size
+
+        if (visibleItems >= totalItems) return@drawWithContent
+
+        val scrollbarHeight = size.height * (visibleItems.toFloat() / totalItems)
+        val scrollPercentage = state.firstVisibleItemIndex.toFloat() / (totalItems - visibleItems)
+        val scrollY = (size.height - scrollbarHeight) * scrollPercentage
+
+        drawRoundRect(
+            color = Color.LightGray.copy(alpha = alpha * 0.7f),
+            topLeft = Offset(this.size.width - width.toPx(), scrollY),
+            size = Size(width.toPx(), scrollbarHeight),
+            cornerRadius = CornerRadius(width.toPx() / 2, width.toPx() / 2)
+        )
     }
 }
