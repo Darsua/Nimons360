@@ -225,7 +225,7 @@ class FamiliesFragment : Fragment() {
                                         .fillMaxSize()
                                         .simpleVerticalScrollbar(listState),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 16.dp)
+                                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp)
                                 ) {
                                     if (viewState.pinnedFamilies.isNotEmpty()) {
                                         item(key = "header_pinned_${viewState.filterMode}") {
