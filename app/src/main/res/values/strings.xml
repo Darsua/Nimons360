@@ -148,4 +148,6 @@
     <string name="livestream_comment_too_long">Comment is too long. Max %1$d characters.</string>
     <string name="livestream_slow_down">You are sending too fast. Please slow down.</string>
     <string name="livestream_interaction_unavailable">Interaction is available after stream is connected.</string>
+    <string name="no_network_title">No Internet Connection</string>
+    <string name="no_network_message">Please check your internet connection to continue using Nimons360.</string>
 </resources>
