@@ -52,6 +52,37 @@
     <string name="at_home">At Home</string>
     <string name="safe">Safe</string>
 
+    <!-- Map — Member Info -->
+    <string name="map_info_location">Location</string>
+    <string name="map_info_battery">Battery</string>
+    <string name="map_info_internet">Internet</string>
+    <string name="map_location_coords" formatted="false">%.5f, %.5f</string>
+    <string name="map_battery_level">%1$d%% · %2$s</string>
+    <string name="map_charging">Charging</string>
+    <string name="map_not_charging">Not charging</string>
+    <string name="map_wifi">Wi-Fi</string>
+    <string name="map_mobile_data">Mobile Data</string>
+
+    <!-- Map — Favorite Location -->
+    <string name="map_name_this_location">Name this location</string>
+    <string name="map_location_name_hint">e.g. Home, School…</string>
+    <string name="map_save_location">Save</string>
+    <string name="map_delete_favorite">Remove</string>
+
+    <!-- Map — Permissions -->
+    <string name="map_permission_rationale">Location access is needed to show your position on the map and share it with your family.</string>
+    <string name="map_permission_denied_permanent">Location permission is permanently denied. Enable it in Settings to use the map.</string>
+    <string name="map_open_settings">Open Settings</string>
+    <string name="map_no_members_found">No members found for "%1$s"</string>
+    <string name="map_no_results_found">No results found for \"%1$s\"</string>
+    <string name="map_me">Me</string>
+    <string name="map_gps_off_message">Location is off — turn on to appear on the map</string>
+    <string name="map_gps_paused_message">Location paused · showing last known position</string>
+    <string name="map_gps_turn_on">Turn On</string>
+    <string name="map_placement_title">Favorite a location</string>
+    <string name="map_placement_subtitle">Pan the map to position your pin, name it, then confirm.</string>
+    <string name="map_placement_confirm">Confirm</string>
+
     <!-- Families / Create -->
     <string name="create_family">Create Family</string>
     <string name="create">Create</string>

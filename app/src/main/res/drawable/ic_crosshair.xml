@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Horizontal line left -->
+    <path android:fillColor="#FF000000" android:pathData="M2,22.5h14v3H2z" />
+    <!-- Horizontal line right -->
+    <path android:fillColor="#FF000000" android:pathData="M32,22.5h14v3H32z" />
+    <!-- Vertical line top -->
+    <path android:fillColor="#FF000000" android:pathData="M22.5,2h3v14h-3z" />
+    <!-- Vertical line bottom -->
+    <path android:fillColor="#FF000000" android:pathData="M22.5,32h3v14h-3z" />
+    <!-- Center dot at true center (24,24) -->
+    <path android:fillColor="#FF000000"
+        android:pathData="M24,24m-4,0a4,4 0 1 0 8,0a4,4 0 1 0 -8,0" />
+</vector>
