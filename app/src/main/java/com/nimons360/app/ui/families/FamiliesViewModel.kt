@@ -1,34 +1,88 @@
 package com.nimons360.app.ui.families
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nimons360.app.data.local.db.dao.PinnedFamilyDao
 import com.nimons360.app.data.local.db.entity.PinnedFamilyEntity
 import com.nimons360.app.data.repository.FamilyRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class FamiliesViewModel @Inject constructor(
     private val repository: FamilyRepository,
-    private val pinnedFamilyDao: PinnedFamilyDao
+    private val pinnedFamilyDao: PinnedFamilyDao,
+    savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    private val _viewState = MutableStateFlow(FamiliesUiState())
-    val viewState: StateFlow<FamiliesUiState> = _viewState.asStateFlow()
+    private val isLoading = MutableStateFlow(true)
+    private val isRefreshing = MutableStateFlow(false)
+    private val error = MutableStateFlow<String?>(null)
+    private val baseFamilies = MutableStateFlow<List<UiFamily>>(emptyList())
+    private val searchQuery = MutableStateFlow("")
+    private val filterMode = MutableStateFlow(FilterMode.ALL)
+
+    private val filtersFlow = combine(searchQuery, filterMode) { query, filter ->
+        Pair(query, filter)
+    }
+
+    private val statusFlow = combine(isLoading, isRefreshing, error) { load, ref, err ->
+        Triple(load, ref, err)
+    }
+
+    val viewState: StateFlow<FamiliesUiState> = combine(
+        statusFlow,
+        baseFamilies,
+        filtersFlow,
+        pinnedFamilyDao.getAllPinnedIds()
+    ) { status, families, filters, pinnedIds ->
+        val (loading, refreshing, err) = status
+        val (query, filter) = filters
+        val pinnedSet = pinnedIds.toSet()
+        val mappedList = families.map { it.copy(isPinned = pinnedSet.contains(it.id)) }
+
+        val filteredList = mappedList.filter {
+            val matchesSearch = it.name.contains(query, ignoreCase = true)
+            val matchesTab = if (filter == FilterMode.MY_FAMILIES) it.isMyFamily else true
+            matchesSearch && matchesTab
+        }
+
+        FamiliesUiState(
+            isLoading = loading,
+            isRefreshing = refreshing,
+            error = err,
+            filteredFamiliesCount = filteredList.size,
+            pinnedFamilies = filteredList.filter { it.isPinned },
+            otherFamilies = filteredList.filterNot { it.isPinned },
+            searchQuery = query,
+            filterMode = filter
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = FamiliesUiState()
+    )
 
     init {
+        val initialFilter = savedStateHandle.get<String>("initialFilter").orEmpty()
+        if (initialFilter.equals("my_families", ignoreCase = true)) {
+            filterMode.value = FilterMode.MY_FAMILIES
+        }
         fetchFamilies()
     }
 
-    fun fetchFamilies() {
-        _viewState.update { it.copy(isLoading = true, error = null) }
-        viewModelScope.launch {
+    fun fetchFamilies(isRefresh: Boolean = false) {
+        if (isRefresh) isRefreshing.value = true else isLoading.value = true
+        error.value = null
+        viewModelScope.launch(Dispatchers.IO) {
             val allFamiliesResult = repository.getAllFamilies()
             val myFamiliesResult = repository.getMyFamilies()
 
@@ -38,7 +92,7 @@ class FamiliesViewModel @Inject constructor(
                 
                 val myFamIds = myFam.map { it.id }.toSet()
                 
-                val baseUiFamilies = allFam.map { family ->
+                baseFamilies.value = allFam.map { family ->
                     UiFamily(
                         id = family.id,
                         name = family.name,
@@ -46,35 +100,26 @@ class FamiliesViewModel @Inject constructor(
                         isMyFamily = myFamIds.contains(family.id)
                     )
                 }
-
-                pinnedFamilyDao.getAllPinnedIds().collect { pinnedIds ->
-                    val pinnedSet = pinnedIds.toSet()
-                    val resultList = baseUiFamilies.map { uiFam ->
-                        uiFam.copy(isPinned = pinnedSet.contains(uiFam.id))
-                    }
-                    _viewState.update { it.copy(isLoading = false, families = resultList) }
-                }
+                isLoading.value = false
+                isRefreshing.value = false
             } else {
-                _viewState.update { 
-                    it.copy(
-                        isLoading = false, 
-                        error = "Failed to load families"
-                    ) 
-                }
+                isLoading.value = false
+                isRefreshing.value = false
+                error.value = "Failed to load families"
             }
         }
     }
 
     fun onSearchQueryChanged(query: String) {
-        _viewState.update { it.copy(searchQuery = query) }
+        searchQuery.value = query
     }
 
     fun onFilterModeChanged(mode: FilterMode) {
-        _viewState.update { it.copy(filterMode = mode) }
+        filterMode.value = mode
     }
 
     fun togglePin(familyId: Int, isCurrentlyPinned: Boolean) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             if (isCurrentlyPinned) {
                 pinnedFamilyDao.unpin(PinnedFamilyEntity(familyId))
             } else {
