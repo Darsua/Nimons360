@@ -27,6 +27,10 @@
         android:id="@+id/familiesFragment"
         android:name="com.nimons360.app.ui.families.FamiliesFragment"
         android:label="Families">
+        <argument
+            android:name="initialFilter"
+            app:argType="string"
+            android:defaultValue="all" />
         <action
             android:id="@+id/action_familiesFragment_to_familyDetailFragment"
             app:destination="@id/familyDetailFragment" />

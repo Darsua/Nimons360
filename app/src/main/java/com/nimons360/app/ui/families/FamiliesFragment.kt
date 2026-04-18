@@ -4,34 +4,47 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
@@ -44,6 +57,14 @@ class FamiliesFragment : Fragment() {
 
     private val viewModel: FamiliesViewModel by viewModels()
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val initialFilter = arguments?.getString(ARG_INITIAL_FILTER).orEmpty()
+        if (initialFilter.equals(FILTER_MY_FAMILIES, ignoreCase = true)) {
+            viewModel.onFilterModeChanged(FilterMode.MY_FAMILIES)
+        }
+    }
+
     private fun navigateToFamilyDetail(familyId: Int, familyName: String) {
         val action = FamiliesFragmentDirections.actionFamiliesFragmentToFamilyDetailFragment(
             familyId = familyId,
@@ -53,7 +74,9 @@ class FamiliesFragment : Fragment() {
     }
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
     ): View = ComposeView(requireContext()).apply {
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         setContent {
@@ -90,7 +113,10 @@ class FamiliesFragment : Fragment() {
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         FilterChip(
                             selected = viewState.filterMode == FilterMode.ALL,
                             onClick = { viewModel.onFilterModeChanged(FilterMode.ALL) },
@@ -110,18 +136,23 @@ class FamiliesFragment : Fragment() {
                             CircularProgressIndicator()
                         }
                     } else if (viewState.error != null) {
-                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(text = viewState.error ?: "", color = MaterialTheme.colorScheme.error)
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = viewState.error.orEmpty(),
+                                color = MaterialTheme.colorScheme.error
+                            )
                         }
                     } else {
                         val filteredList = viewState.families.filter {
-                            val matchesSearch = it.name.contains(viewState.searchQuery, ignoreCase = true)
-                            val matchesTab = if (viewState.filterMode == FilterMode.MY_FAMILIES) it.isMyFamily else true
+                            val matchesSearch =
+                                it.name.contains(viewState.searchQuery, ignoreCase = true)
+                            val matchesTab =
+                                if (viewState.filterMode == FilterMode.MY_FAMILIES) it.isMyFamily else true
                             matchesSearch && matchesTab
                         }
 
                         val pinnedFamilies = filteredList.filter { it.isPinned }
-                        val otherFamilies = filteredList.filter { !it.isPinned }
+                        val otherFamilies = filteredList.filterNot { it.isPinned }
 
                         @OptIn(ExperimentalFoundationApi::class)
                         LazyColumn(
@@ -168,18 +199,19 @@ class FamiliesFragment : Fragment() {
                                 }
 
                                 items(otherFamilies, key = { it.id }) { family ->
-                                FamilyItemCard(
-                                    family = family,
-                                    onPinClick = {
-                                        viewModel.togglePin(family.id, family.isPinned)
-                                    },
-                                    onClick = {
-                                        navigateToFamilyDetail(family.id, family.name)
-                                    },
-                                    modifier = Modifier
-                                        .animateItem()
-                                        .zIndex(0f)
-                                )
+                                    FamilyItemCard(
+                                        family = family,
+                                        onPinClick = {
+                                            viewModel.togglePin(family.id, family.isPinned)
+                                        },
+                                        onClick = {
+                                            navigateToFamilyDetail(family.id, family.name)
+                                        },
+                                        modifier = Modifier
+                                            .animateItem()
+                                            .zIndex(0f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -187,19 +219,27 @@ class FamiliesFragment : Fragment() {
             }
         }
     }
+
+    companion object {
+        private const val ARG_INITIAL_FILTER = "initialFilter"
+        private const val FILTER_MY_FAMILIES = "my_families"
+    }
 }
-}
+
 @Composable
-fun FamilyItemCard(family: UiFamily, onPinClick: () -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun FamilyItemCard(
+    family: UiFamily,
+    onPinClick: () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 1.dp
-        ),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
             modifier = Modifier.padding(16.dp),

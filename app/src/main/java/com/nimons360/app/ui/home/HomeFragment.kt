@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.os.bundleOf
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -49,11 +50,21 @@ class HomeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         setupAvatar()
+        setupViewAllNavigation()
         setupRecyclerViews()
         setupSwipeRefresh()
         setupTopBrandCardBehavior()
         observeHomeState()
         playEntranceMotion()
+    }
+
+    private fun setupViewAllNavigation() {
+        binding.tvViewAll.setOnClickListener {
+            findNavController().navigate(
+                R.id.familiesFragment,
+                bundleOf(ARG_INITIAL_FILTER to FILTER_MY_FAMILIES)
+            )
+        }
     }
 
     private fun setupTopBrandCardBehavior() {
@@ -157,5 +168,10 @@ class HomeFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        private const val ARG_INITIAL_FILTER = "initialFilter"
+        private const val FILTER_MY_FAMILIES = "my_families"
     }
 }
