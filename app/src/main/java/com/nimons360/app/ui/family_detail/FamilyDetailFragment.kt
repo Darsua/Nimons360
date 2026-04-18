@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.os.bundleOf
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -265,6 +266,57 @@ class FamilyDetailFragment : Fragment() {
                                         Spacer(modifier = Modifier.height(16.dp))
 
                                         if (family.isMember) {
+                                            Button(
+                                                onClick = {
+                                                    if (uiState.isLive) {
+                                                        findNavController().navigate(
+                                                            R.id.viewerFragment,
+                                                            bundleOf("familyId" to family.id),
+                                                        )
+                                                    } else {
+                                                        findNavController().navigate(
+                                                            R.id.broadcastFragment,
+                                                            bundleOf("familyId" to family.id),
+                                                        )
+                                                    }
+                                                },
+                                                enabled = !uiState.isSubmitting,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(52.dp),
+                                                shape = RoundedCornerShape(16.dp),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = if (uiState.isLive) {
+                                                        colorResource(R.color.primary)
+                                                    } else {
+                                                        colorResource(R.color.secondary_container)
+                                                    },
+                                                    contentColor = if (uiState.isLive) {
+                                                        colorResource(R.color.on_primary)
+                                                    } else {
+                                                        colorResource(R.color.on_secondary_container)
+                                                    },
+                                                ),
+                                            ) {
+                                                Text(
+                                                    text = if (uiState.isLive) {
+                                                        uiState.liveHostName?.takeIf { it.isNotBlank() }
+                                                            ?.let {
+                                                                getString(
+                                                                    R.string.watch_member_live,
+                                                                    it,
+                                                                )
+                                                            }
+                                                            ?: getString(R.string.watch_live)
+                                                    } else {
+                                                        getString(R.string.go_live)
+                                                    },
+                                                    fontWeight = FontWeight.Bold,
+                                                )
+                                            }
+
+                                            Spacer(modifier = Modifier.height(10.dp))
+
                                             Button(
                                                 onClick = { showLeaveDialog = true },
                                                 enabled = !uiState.isSubmitting,

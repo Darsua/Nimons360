@@ -4,7 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nimons360.app.data.repository.FamilyRepository
 import com.nimons360.app.data.repository.UserRepository
+import com.nimons360.app.domain.model.DiscoverFamily
+import com.nimons360.app.domain.model.LiveBadge
+import com.nimons360.app.domain.model.MyFamily
 import com.nimons360.app.domain.model.User
+import com.nimons360.app.util.LivePresenceManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +20,8 @@ import javax.inject.Inject
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val userRepository: UserRepository,
-    private val familyRepository: FamilyRepository
+    private val familyRepository: FamilyRepository,
+    private val livePresenceManager: LivePresenceManager,
 ) : ViewModel() {
 
     private val _currentUser = MutableStateFlow<User?>(null)
@@ -25,7 +30,13 @@ class HomeViewModel @Inject constructor(
     private val _homeUiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val homeUiState: StateFlow<HomeUiState> = _homeUiState.asStateFlow()
 
+    private var cachedMyFamilies: List<MyFamily> = emptyList()
+    private var cachedDiscoverFamilies: List<DiscoverFamily> = emptyList()
+    private var latestLiveBadges: Map<Int, LiveBadge> = emptyMap()
+
     init {
+        observeLiveBadges()
+        livePresenceManager.start()
         loadData()
     }
 
@@ -50,7 +61,38 @@ class HomeViewModel @Inject constructor(
                 return@launch
             }
 
-            _homeUiState.value = HomeUiState.Success(myFamilies, discoverFamilies)
+            cachedMyFamilies = myFamilies
+            cachedDiscoverFamilies = discoverFamilies
+
+            _homeUiState.value = HomeUiState.Success(
+                myFamilies = applyLiveState(cachedMyFamilies),
+                discoverFamilies = cachedDiscoverFamilies,
+            )
+        }
+    }
+
+    private fun observeLiveBadges() {
+        viewModelScope.launch {
+            livePresenceManager.liveFamilyBadges.collect { badges ->
+                latestLiveBadges = badges
+
+                if (_homeUiState.value is HomeUiState.Success) {
+                    _homeUiState.value = HomeUiState.Success(
+                        myFamilies = applyLiveState(cachedMyFamilies),
+                        discoverFamilies = cachedDiscoverFamilies,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun applyLiveState(families: List<MyFamily>): List<MyFamily> {
+        return families.map { family ->
+            val badge = latestLiveBadges[family.id]
+            family.copy(
+                isLive = badge != null,
+                liveHostName = badge?.broadcasterName,
+            )
         }
     }
 }

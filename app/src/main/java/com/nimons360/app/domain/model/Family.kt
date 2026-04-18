@@ -6,7 +6,9 @@ data class MyFamily(
     val iconUrl: String,
     val familyCode: String,
     val memberCount: Int,
-    val memberNames: List<String>
+    val memberNames: List<String>,
+    val isLive: Boolean = false,
+    val liveHostName: String? = null,
 )
 
 data class DiscoverFamily(
@@ -24,7 +26,9 @@ data class FamilyDetail(
     val isMember: Boolean,
     val familyCode: String?,
     val createdAt: String,
-    val members: List<FamilyMember>
+    val members: List<FamilyMember>,
+    val isLive: Boolean = false,
+    val liveHostName: String? = null,
 )
 
 data class FamilyMember(

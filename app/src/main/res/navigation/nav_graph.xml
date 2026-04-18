@@ -54,4 +54,22 @@
         android:name="com.nimons360.app.ui.create_family.CreateFamilyFragment"
         android:label="Create Family" />
 
+    <fragment
+        android:id="@+id/viewerFragment"
+        android:name="com.nimons360.app.ui.livestream.viewer.ViewerFragment"
+        android:label="Viewer">
+        <argument
+            android:name="familyId"
+            app:argType="integer" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/broadcastFragment"
+        android:name="com.nimons360.app.ui.livestream.broadcast.BroadcastFragment"
+        android:label="Broadcast">
+        <argument
+            android:name="familyId"
+            app:argType="integer" />
+    </fragment>
+
 </navigation>

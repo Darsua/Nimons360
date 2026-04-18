@@ -27,6 +27,7 @@ coil = "2.6.0"
 glide = "4.16.0"
 coroutines = "1.8.1"
 swipeRefreshLayout = "1.1.0"
+livekitAndroid = "2.24.1"
 
 [libraries]
 # AndroidX Core
@@ -98,6 +99,9 @@ glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "gl
 # Coroutines
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "swiperefreshlayout", version.ref = "swipeRefreshLayout" }
+
+# LiveKit
+livekit-android = { group = "io.livekit", name = "livekit-android", version.ref = "livekitAndroid" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

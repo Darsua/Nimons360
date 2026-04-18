@@ -4,6 +4,8 @@ import com.nimons360.app.data.repository.AuthRepository
 import com.nimons360.app.data.repository.AuthRepositoryImpl
 import com.nimons360.app.data.repository.FamilyRepository
 import com.nimons360.app.data.repository.FamilyRepositoryImpl
+import com.nimons360.app.data.repository.LivestreamRepository
+import com.nimons360.app.data.repository.LivestreamRepositoryImpl
 import com.nimons360.app.data.repository.UserRepository
 import com.nimons360.app.data.repository.UserRepositoryImpl
 import dagger.Binds
@@ -27,4 +29,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindFamilyRepository(impl: FamilyRepositoryImpl): FamilyRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLivestreamRepository(impl: LivestreamRepositoryImpl): LivestreamRepository
 }
