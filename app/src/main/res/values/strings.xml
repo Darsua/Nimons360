@@ -178,6 +178,12 @@
     <string name="livestream_love">Love</string>
     <string name="livestream_comment_format">%1$s: %2$s</string>
     <string name="livestream_reaction_format">%1$s reacted %2$s</string>
+    <string name="livestream_viewer_joined_log">%1$s joined</string>
+    <string name="livestream_viewer_left_log">%1$s left</string>
+    <string name="livestream_viewers_sheet_title">Watching now</string>
+    <string name="livestream_viewers_sheet_count">%1$d viewer(s)</string>
+    <string name="livestream_broadcaster_section">Broadcaster</string>
+    <string name="livestream_viewers_sheet_empty">No one is watching yet.</string>
     <string name="livestream_send_failed">Unable to send interaction. Please try again.</string>
     <string name="livestream_comment_too_long">Comment is too long. Max %1$d characters.</string>
     <string name="livestream_slow_down">You are sending too fast. Please slow down.</string>

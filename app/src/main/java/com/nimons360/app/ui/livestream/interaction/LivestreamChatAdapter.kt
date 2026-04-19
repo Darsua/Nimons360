@@ -6,35 +6,76 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.nimons360.app.databinding.ItemLivestreamCommentBinding
+import com.nimons360.app.databinding.ItemLivestreamLogBinding
+
+enum class LivestreamChatItemType {
+    Comment,
+    SystemLog,
+}
 
 data class LivestreamChatItem(
     val id: Long,
     val senderName: String,
     val message: String,
+    val type: LivestreamChatItemType = LivestreamChatItemType.Comment,
 )
 
-class LivestreamChatAdapter : ListAdapter<LivestreamChatItem, LivestreamChatAdapter.ChatViewHolder>(DiffCallback) {
+class LivestreamChatAdapter : ListAdapter<LivestreamChatItem, RecyclerView.ViewHolder>(DiffCallback) {
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ChatViewHolder {
-        val binding = ItemLivestreamCommentBinding.inflate(
-            LayoutInflater.from(parent.context),
-            parent,
-            false,
-        )
-        return ChatViewHolder(binding)
+    private companion object {
+        const val TYPE_COMMENT = 0
+        const val TYPE_SYSTEM_LOG = 1
     }
 
-    override fun onBindViewHolder(holder: ChatViewHolder, position: Int) {
-        holder.bind(getItem(position))
+    override fun getItemViewType(position: Int): Int {
+        return when (getItem(position).type) {
+            LivestreamChatItemType.Comment -> TYPE_COMMENT
+            LivestreamChatItemType.SystemLog -> TYPE_SYSTEM_LOG
+        }
     }
 
-    class ChatViewHolder(
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        return if (viewType == TYPE_SYSTEM_LOG) {
+            val binding = ItemLivestreamLogBinding.inflate(
+                LayoutInflater.from(parent.context),
+                parent,
+                false,
+            )
+            SystemLogViewHolder(binding)
+        } else {
+            val binding = ItemLivestreamCommentBinding.inflate(
+                LayoutInflater.from(parent.context),
+                parent,
+                false,
+            )
+            CommentViewHolder(binding)
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        val item = getItem(position)
+        when (holder) {
+            is CommentViewHolder -> holder.bind(item)
+            is SystemLogViewHolder -> holder.bind(item)
+        }
+    }
+
+    class CommentViewHolder(
         private val binding: ItemLivestreamCommentBinding,
     ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(item: LivestreamChatItem) {
             binding.tvSender.text = item.senderName
             binding.tvMessage.text = item.message
+        }
+    }
+
+    class SystemLogViewHolder(
+        private val binding: ItemLivestreamLogBinding,
+    ) : RecyclerView.ViewHolder(binding.root) {
+
+        fun bind(item: LivestreamChatItem) {
+            binding.tvLog.text = item.message
         }
     }
 

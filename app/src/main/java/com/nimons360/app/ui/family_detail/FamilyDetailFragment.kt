@@ -321,6 +321,9 @@ class FamilyDetailFragment : Fragment() {
                                                         getString(R.string.go_live)
                                                     },
                                                     fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.weight(1f, fill = false),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
                                                 )
                                             }
 

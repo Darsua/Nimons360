@@ -36,11 +36,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.nimons360.app.R
+import com.nimons360.app.databinding.BottomSheetLivestreamViewersBinding
 import com.nimons360.app.databinding.FragmentBroadcastBinding
 import com.nimons360.app.service.BroadcastForegroundService
 import com.nimons360.app.ui.livestream.interaction.LivestreamChatAdapter
 import com.nimons360.app.ui.livestream.interaction.LivestreamChatItem
+import com.nimons360.app.ui.livestream.interaction.LivestreamChatItemType
 import com.nimons360.app.ui.livestream.interaction.LivestreamInteractionCodec
 import com.nimons360.app.ui.livestream.interaction.LivestreamInteractionEvent
 import com.nimons360.app.ui.livestream.interaction.ReactionType
@@ -98,6 +101,13 @@ class BroadcastFragment : Fragment() {
     private var controlAutoHideJob: Job? = null
     private var wasBroadcasting = false
     private var foregroundServiceRunning = false
+    private var viewersBottomSheetDialog: BottomSheetDialog? = null
+    private var viewersBottomSheetBinding: BottomSheetLivestreamViewersBinding? = null
+    private var viewersBottomSheetAdapter: LivestreamViewerAdapter? = null
+
+    private var currentViewers: List<LivestreamViewerItem> = emptyList()
+    private val connectedViewerIdentities = linkedSetOf<String>()
+    private val viewerNamesByIdentity = mutableMapOf<String, String>()
 
     private var baseInteractionBottomMargin = 0
     private var baseControlBottomMargin = 0
@@ -187,6 +197,11 @@ class BroadcastFragment : Fragment() {
                 binding.btnEnd.performHapticFeedback(HapticFeedbackConstants.REJECT)
                 stopBroadcast("Broadcast ended")
             }
+        }
+
+        binding.tvViewerCount.setOnClickListener {
+            revealControlsTemporarily()
+            showViewersBottomSheet()
         }
 
         setupKeyboardInsets()
@@ -568,7 +583,7 @@ class BroadcastFragment : Fragment() {
                 when (event) {
                     is RoomEvent.ParticipantConnected,
                     is RoomEvent.ParticipantDisconnected -> {
-                        viewModel.setViewerCount(localRoom.remoteParticipants.size)
+                        syncViewerSnapshot(localRoom, emitJoinLeaveLogs = true)
                     }
 
                     is RoomEvent.Reconnecting -> {
@@ -577,6 +592,7 @@ class BroadcastFragment : Fragment() {
 
                     is RoomEvent.Reconnected -> {
                         viewModel.setConnectionPoor(false)
+                        syncViewerSnapshot(localRoom, emitJoinLeaveLogs = false)
                     }
 
                     is RoomEvent.FailedToConnect -> {
@@ -636,7 +652,7 @@ class BroadcastFragment : Fragment() {
                 }
 
                 viewModel.onBroadcastConnected()
-                viewModel.setViewerCount(localRoom.remoteParticipants.size)
+                syncViewerSnapshot(localRoom, emitJoinLeaveLogs = false)
                 revealControlsTemporarily()
             } catch (e: Exception) {
                 viewModel.onError(e.message ?: getString(R.string.viewer_connect_failed))
@@ -896,6 +912,142 @@ class BroadcastFragment : Fragment() {
         scheduleChatHistoryFade()
     }
 
+    private fun appendSystemLogToHistory(message: String) {
+        val updated = viewModel.appendChatItem(
+            LivestreamChatItem(
+                id = System.currentTimeMillis() + Random.nextLong(0, 1000),
+                senderName = "",
+                message = message,
+                type = LivestreamChatItemType.SystemLog,
+            ),
+            FEED_MAX_ITEMS,
+        )
+
+        chatAdapter.submitList(updated) {
+            if (chatAdapter.itemCount > 0) {
+                binding.rvChatHistory.scrollToPosition(chatAdapter.itemCount - 1)
+            }
+        }
+        binding.rvChatHistory.isVisible = updated.isNotEmpty()
+        scheduleChatHistoryFade()
+    }
+
+    private fun syncViewerSnapshot(localRoom: Room, emitJoinLeaveLogs: Boolean) {
+        val viewers = localRoom.remoteParticipants.values
+            .map { participant ->
+                val identity = normalizeParticipantIdentity(participant.identity.toString())
+                val displayName = participant.name.orEmpty().ifBlank { abbreviateIdentity(identity) }
+                LivestreamViewerItem(
+                    identity = identity,
+                    displayName = displayName,
+                    secondaryText = toFriendlySecondary(identity),
+                )
+            }
+            .sortedBy { item -> item.displayName.lowercase() }
+
+        val newIdentitySet = viewers.map { it.identity }.toSet()
+        val previousIdentitySet = connectedViewerIdentities.toSet()
+
+        if (emitJoinLeaveLogs) {
+            (newIdentitySet - previousIdentitySet).forEach { joinedIdentity ->
+                val joinedName = viewers.firstOrNull { it.identity == joinedIdentity }?.displayName
+                    ?: abbreviateIdentity(joinedIdentity)
+                appendSystemLogToHistory(
+                    getString(
+                        R.string.livestream_viewer_joined_log,
+                        abbreviateNameForSystemLog(joinedName),
+                    ),
+                )
+            }
+
+            (previousIdentitySet - newIdentitySet).forEach { leftIdentity ->
+                val leftName = viewerNamesByIdentity[leftIdentity] ?: abbreviateIdentity(leftIdentity)
+                appendSystemLogToHistory(
+                    getString(
+                        R.string.livestream_viewer_left_log,
+                        abbreviateNameForSystemLog(leftName),
+                    ),
+                )
+            }
+        }
+
+        connectedViewerIdentities.clear()
+        connectedViewerIdentities.addAll(newIdentitySet)
+        viewerNamesByIdentity.clear()
+        viewers.forEach { viewer ->
+            viewerNamesByIdentity[viewer.identity] = viewer.displayName
+        }
+        currentViewers = viewers
+        viewModel.setViewerCount(viewers.size)
+        updateViewersBottomSheetContent()
+    }
+
+    private fun showViewersBottomSheet() {
+        if (!isAdded || _binding == null) return
+
+        if (viewersBottomSheetDialog?.isShowing == true) {
+            updateViewersBottomSheetContent()
+            return
+        }
+
+        val sheetBinding = BottomSheetLivestreamViewersBinding.inflate(layoutInflater)
+        val sheetAdapter = LivestreamViewerAdapter()
+
+        sheetBinding.rvViewers.layoutManager = LinearLayoutManager(requireContext())
+        sheetBinding.rvViewers.adapter = sheetAdapter
+
+        viewersBottomSheetBinding = sheetBinding
+        viewersBottomSheetAdapter = sheetAdapter
+
+        val dialog = BottomSheetDialog(requireContext())
+        dialog.setContentView(sheetBinding.root)
+        dialog.setOnDismissListener {
+            viewersBottomSheetDialog = null
+            viewersBottomSheetBinding = null
+            viewersBottomSheetAdapter = null
+        }
+        viewersBottomSheetDialog = dialog
+
+        updateViewersBottomSheetContent()
+        dialog.show()
+    }
+
+    private fun updateViewersBottomSheetContent() {
+        val sheetBinding = viewersBottomSheetBinding ?: return
+        sheetBinding.tvSubtitle.text = getString(R.string.livestream_viewers_sheet_count, currentViewers.size)
+        sheetBinding.tvEmpty.isVisible = currentViewers.isEmpty()
+        sheetBinding.rvViewers.isVisible = currentViewers.isNotEmpty()
+        viewersBottomSheetAdapter?.submitList(currentViewers)
+    }
+
+    private fun abbreviateIdentity(identity: String): String {
+        val trimmed = identity.trim()
+        if (trimmed.isBlank()) return "viewer"
+        return if (trimmed.length <= 18) trimmed else "${trimmed.take(15)}..."
+    }
+
+    private fun abbreviateNameForSystemLog(name: String): String {
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return "viewer"
+        return if (trimmed.length <= 16) trimmed else "${trimmed.take(13)}..."
+    }
+
+    private fun normalizeParticipantIdentity(rawIdentity: String): String {
+        val trimmed = rawIdentity.trim()
+        if (trimmed.startsWith("Identity(value=") && trimmed.endsWith(")")) {
+            return trimmed
+                .removePrefix("Identity(value=")
+                .removeSuffix(")")
+                .trim()
+        }
+        return trimmed
+    }
+
+    private fun toFriendlySecondary(identity: String): String? {
+        val normalized = identity.trim()
+        return normalized.takeIf { it.contains("@") }
+    }
+
     private fun spawnReactionBubble(reactionType: ReactionType) {
         val layer = binding.reactionBubbleLayer
         val context = requireContext()
@@ -951,6 +1103,14 @@ class BroadcastFragment : Fragment() {
         }
 
         stopBroadcastForegroundService()
+
+        viewersBottomSheetDialog?.dismiss()
+        viewersBottomSheetDialog = null
+        viewersBottomSheetBinding = null
+        viewersBottomSheetAdapter = null
+        currentViewers = emptyList()
+        connectedViewerIdentities.clear()
+        viewerNamesByIdentity.clear()
 
         chatFadeJob?.cancel()
         chatFadeJob = null
