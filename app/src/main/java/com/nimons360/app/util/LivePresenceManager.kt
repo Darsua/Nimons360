@@ -219,25 +219,29 @@ class LivePresenceManager @Inject constructor(
         val payload = root.optJSONObject("payload") ?: return
         val now = System.currentTimeMillis()
 
-        val userId = payload.optInt("userId", -1).takeIf { it > 0 } ?: return
-        val presence = MemberPresence(
-            userId = userId,
-            email = payload.optString("email"),
-            fullName = payload.optString("fullName").ifBlank { payload.optString("name") },
-            latitude = payload.optDouble("latitude", 0.0),
-            longitude = payload.optDouble("longitude", 0.0),
-            rotation = payload.optDouble("rotation", 0.0).toFloat(),
-            batteryLevel = payload.optInt("batteryLevel", 0),
-            isCharging = payload.optBoolean("isCharging", false),
-            internetStatus = payload.optString("internetStatus", "mobile"),
-            lastSeenAtMs = now,
-        )
-        _memberPresences.value = _memberPresences.value + (userId to presence)
+        val broadcasterName = payload.optString("fullName").ifBlank { payload.optString("name") }
+        val userId = payload.optInt("userId", -1).takeIf { it > 0 }
+
+        if (userId != null) {
+            val presence = MemberPresence(
+                userId = userId,
+                email = payload.optString("email"),
+                fullName = broadcasterName,
+                latitude = payload.optDouble("latitude", 0.0),
+                longitude = payload.optDouble("longitude", 0.0),
+                rotation = payload.optDouble("rotation", 0.0).toFloat(),
+                batteryLevel = payload.optInt("batteryLevel", 0),
+                isCharging = payload.optBoolean("isCharging", false),
+                internetStatus = payload.optString("internetStatus", "mobile"),
+                lastSeenAtMs = now,
+            )
+            _memberPresences.value = _memberPresences.value + (userId to presence)
+        }
 
         val metadata = payload.extractMetadata() ?: return
         val streaming = metadata.optJSONObject("streaming") ?: return
         val streamFamilyId = streaming.optInt("familyId", -1).takeIf { it > 0 } ?: run {
-            if (streaming.optBoolean("active", false).not()) {
+            if (!streaming.optBoolean("active", false) && userId != null) {
                 // active=false with no familyId — find and remove any badge for this broadcaster
                 _liveFamilyBadges.value = _liveFamilyBadges.value.filterValues {
                     it.broadcasterIdentity != userId.toString()
@@ -260,8 +264,8 @@ class LivePresenceManager @Inject constructor(
                 streamFamilyId,
                 LiveBadge(
                     familyId = streamFamilyId,
-                    broadcasterName = presence.fullName.ifBlank { null },
-                    broadcasterIdentity = userId.toString(),
+                    broadcasterName = broadcasterName.ifBlank { null },
+                    broadcasterIdentity = userId?.toString(),
                     startedAtMs = startedAtMs,
                     lastSeenAtMs = now,
                 ),
