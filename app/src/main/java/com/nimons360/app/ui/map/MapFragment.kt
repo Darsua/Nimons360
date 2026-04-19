@@ -66,7 +66,6 @@ class MapFragment : Fragment() {
     private var currentUserMarker: Marker? = null
     private var selfPresenceSnapshot: MemberPresence? = null
     private var hasAutocentered = false
-    private var isPlacementMode = false
     private var lastArrowHeading = Float.NaN
 
     private val placementBackCallback = object : OnBackPressedCallback(false) {
@@ -153,6 +152,9 @@ class MapFragment : Fragment() {
         binding.rvSearchResults.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(requireContext())
         binding.rvSearchResults.adapter = searchResultAdapter
         binding.searchView.setupWithSearchBar(binding.searchBar)
+        viewModel.searchQuery.value.takeIf { it.isNotBlank() }?.let {
+            binding.searchBar.setText(it)
+        }
         binding.searchView.editText.setPaddingRelative(
             binding.searchView.editText.paddingStart,
             binding.searchView.editText.paddingTop,
@@ -179,7 +181,7 @@ class MapFragment : Fragment() {
 
     private fun setupKeyboardInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-            if (isPlacementMode) {
+            if (viewModel.isPlacementMode.value) {
                 val imeHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
                 val activeMargin = dpToPx(Constants.MAP_PLACEMENT_PANEL_MARGIN_BOTTOM_ACTIVE_DP)
                 setPanelBottomMargin(if (imeHeight > 0) imeHeight + activeMargin else activeMargin)
@@ -270,40 +272,43 @@ class MapFragment : Fragment() {
     }
 
     private fun enterPlacementMode() {
-        isPlacementMode = true
-        placementBackCallback.isEnabled = true
-        // Hide navbar so panel can use the full bottom area
-        activity?.findViewById<View>(R.id.bottom_navigation)?.isVisible = false
-        setPanelBottomMargin(dpToPx(Constants.MAP_PLACEMENT_PANEL_MARGIN_BOTTOM_ACTIVE_DP))
         binding.etPlacementName.text?.clear()
         binding.tilPlacementName.error = null
-        binding.cardPlacementPanel.isVisible = true
-        binding.fabRecenter.isVisible = false
-        binding.fabAddLocation.isVisible = false
-        binding.hsvFamilyFilters.isVisible = false
-        binding.searchBar.isVisible = false
-        binding.cardPlacementPanel.post {
-            if (!isPlacementMode) return@post
-            val visibleCentreY = binding.cardPlacementPanel.top / 2f
-            val mapCentreY = binding.mapView.height / 2f
-            binding.ivCrosshair.translationY = visibleCentreY - mapCentreY
-            binding.ivCrosshair.isVisible = true
-        }
+        viewModel.setPlacementMode(true)
     }
 
     private fun exitPlacementMode() {
-        isPlacementMode = false
-        placementBackCallback.isEnabled = false
-        binding.ivCrosshair.translationY = 0f
-        binding.ivCrosshair.isVisible = false
-        binding.cardPlacementPanel.isVisible = false
-        setPanelBottomMargin(dpToPx(Constants.MAP_PLACEMENT_PANEL_MARGIN_BOTTOM_DP))
-        binding.fabRecenter.isVisible = true
-        binding.fabAddLocation.isVisible = true
-        binding.hsvFamilyFilters.isVisible = true
-        binding.searchBar.isVisible = true
-        // fab_create_family is always GONE on mapFragment — MainActivity owns its visibility
-        activity?.findViewById<View>(R.id.bottom_navigation)?.isVisible = true
+        viewModel.setPlacementMode(false)
+    }
+
+    private fun applyPlacementModeViews(active: Boolean) {
+        placementBackCallback.isEnabled = active
+        if (active) {
+            activity?.findViewById<View>(R.id.bottom_navigation)?.isVisible = false
+            setPanelBottomMargin(dpToPx(Constants.MAP_PLACEMENT_PANEL_MARGIN_BOTTOM_ACTIVE_DP))
+            binding.cardPlacementPanel.isVisible = true
+            binding.fabRecenter.isVisible = false
+            binding.fabAddLocation.isVisible = false
+            binding.hsvFamilyFilters.isVisible = false
+            binding.searchBar.isVisible = false
+            binding.cardPlacementPanel.post {
+                if (!viewModel.isPlacementMode.value) return@post
+                val visibleCentreY = binding.cardPlacementPanel.top / 2f
+                val mapCentreY = binding.mapView.height / 2f
+                binding.ivCrosshair.translationY = visibleCentreY - mapCentreY
+                binding.ivCrosshair.isVisible = true
+            }
+        } else {
+            binding.ivCrosshair.translationY = 0f
+            binding.ivCrosshair.isVisible = false
+            binding.cardPlacementPanel.isVisible = false
+            setPanelBottomMargin(dpToPx(Constants.MAP_PLACEMENT_PANEL_MARGIN_BOTTOM_DP))
+            binding.fabRecenter.isVisible = true
+            binding.fabAddLocation.isVisible = true
+            binding.hsvFamilyFilters.isVisible = true
+            binding.searchBar.isVisible = true
+            activity?.findViewById<View>(R.id.bottom_navigation)?.isVisible = true
+        }
     }
 
     private fun setPanelBottomMargin(px: Int) {
@@ -346,6 +351,7 @@ class MapFragment : Fragment() {
     private fun observeState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { viewModel.isPlacementMode.collect { applyPlacementModeViews(it) } }
                 launch { viewModel.currentLocation.collect { onLocationChanged() } }
                 launch { viewModel.compassHeading.collect { heading -> updateUserMarkerHeading(heading) } }
                 launch { viewModel.selfPresence.collect { selfPresenceSnapshot = it } }
@@ -476,7 +482,6 @@ class MapFragment : Fragment() {
             family.id to chip
         }
 
-        // Check AFTER all chips are in the group so ChipGroup tracks exclusivity correctly
         val toCheck = familyChips.firstOrNull { it.first == selectedId }?.second ?: allChip
         binding.chipGroupFamilies.check(toCheck.id)
     }
@@ -544,7 +549,6 @@ class MapFragment : Fragment() {
         val ah = dpToPx(Constants.MAP_PIN_ARROW_HEIGHT_DP).toFloat()
         val aw = dpToPx(Constants.MAP_PIN_ARROW_HALF_WIDTH_DP).toFloat()
 
-        // Square: must fit arrow tip in any rotation direction
         val half = cr + b + ah + b
         val size = (half * 2).toInt()
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -554,15 +558,15 @@ class MapFragment : Fragment() {
         val cx = half
         val cy = half  // circle centre is at bitmap centre
 
-        // White border — circle
+        // circle white border 
         paint.color = 0xFFFFFFFF.toInt()
         canvas.drawCircle(cx, cy, cr + b, paint)
 
-        // Arrow drawn with rotation applied around circle centre
+        // arrow drawn with rotation applied around circle centre
         canvas.save()
         canvas.rotate(arrowRotationDeg, cx, cy)
 
-        // White border — arrow (tip b above colored tip, sides b wider, base at circle edge)
+        // arrow white border (tip b above colored tip, sides b wider, base at circle edge)
         paint.color = 0xFFFFFFFF.toInt()
         canvas.drawPath(android.graphics.Path().apply {
             moveTo(cx, cy - cr - ah - b)
@@ -573,14 +577,14 @@ class MapFragment : Fragment() {
 
         canvas.restore()
 
-        // Colored circle — drawn after white arrow so it cleanly covers the arrow's base
+        // colored circle
         paint.color = color
         canvas.drawCircle(cx, cy, cr, paint)
 
         canvas.save()
         canvas.rotate(arrowRotationDeg, cx, cy)
 
-        // Colored arrow — base offset by b to match white arrow's base position
+        // colored arrow
         paint.color = color
         canvas.drawPath(android.graphics.Path().apply {
             moveTo(cx, cy - cr - ah)
@@ -655,11 +659,10 @@ class MapFragment : Fragment() {
         super.onDestroyView()
         binding.mapView.onDetach()
         _binding = null
-        if (isPlacementMode) {
+        if (viewModel.isPlacementMode.value) {
             activity?.findViewById<View>(R.id.bottom_navigation)?.isVisible = true
         }
         hasAutocentered = false
-        isPlacementMode = false
         lastArrowHeading = Float.NaN
     }
 }
