@@ -1,0 +1,212 @@
+# Nimons360
+
+> This repository contains only the Android client for Nimons360. The backend services are maintained in a [Labpro's repository](https://github.com/Labpro-22/if3210-backend-2026), while the livestreaming infrastructure (LiveKit) is self hosted [this repository](https://github.com/l0stplains/nimons360-livekit-infra)
+
+<p align="center">
+  <img width="1280" src="/docs/banner.png" alt="Nimons360 Banner">
+</p>
+
+<p align="center">
+<a href="https://github.com/Labpro-22/ms1-k01-ctf/releases">Releases [Download APK]</a>
+  ·
+<a href="/openapi.yml">OpenAPI Specs</a>
+    ·
+<a href="/docs/Tugas%20Besar%201%20Android%20IF3210%202026.pdf">Project Specification (Bahasa Indonesia)</a>
+</p>
+
+---
+
+## Table of Contents <a name="table-of-contents"></a>
+
+* [The Team](#the-team)
+* [About](#about)
+* [Tech Stack](#tech-stack)
+* [Application Features](#features)
+* [Screenshots](#screenshots)
+* [How to Run](#how-to-run)
+* [Task Distribution](#task-distribution)
+* [Work Hours](#work-hours)
+
+---
+
+## The Team <a name="the-team"></a>
+
+<div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
+
+**PT Cianjur Tech Fund Tbk (CTF)**
+
+<table>
+  <tr align="left">
+    <td><b>NIM</b></td>
+    <td><b>Name</b></td>
+    <td align="center"><b>GitHub</b></td>
+  </tr>
+  <tr align="left">
+    <td>13523002</td>
+    <td>Refki Alfarizi</td>
+    <td align="center" >
+      <div style="margin-right: 20px;">
+      <a href="https://github.com/l0stplains" ><img src="https://github.com/l0stplains.png" width="48px;" alt=""/> <br/> <sub><b> @l0stplains </b></sub></a><br/>
+      </div>
+    </td>
+  </tr>
+  <tr align="left">
+    <td>13523004</td>
+    <td>Razi Rachman Widyadhana</td>
+    <td align="center" >
+      <div style="margin-right: 20px;">
+      <a href="https://github.com/zirachw" ><img src="https://github.com/zirachw.png" width="48px;" alt=""/> <br/> <sub><b> @zirachw </b></sub></a><br/>
+      </div>
+    </td>
+  </tr>
+  <tr align="left">
+    <td>13523061</td>
+    <td>Darrel Adinarya Sunanda</td>
+    <td align="center" >
+      <div style="margin-right: 20px;">
+      <a href="https://github.com/Darsua" ><img src="https://github.com/Darsua.png" width="48px;" alt=""/> <br/> <sub><b> @Darsua </b></sub></a><br/>
+      </div>
+    </td>
+  </tr>
+</table>
+
+---
+
+## About <a name="about"></a>
+
+<div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
+
+<p align="justify">This repository is the <b>first capstone project</b> for the IF3210 Mobile App Development (2026) at <a href="https://itb.ac.id" target="_blank">Institut Teknologi Bandung</a>.</p>
+<p align="justify"><b>Nimons360</b> (inspired by <a href="https://intl.life360.com/" target="_blank">Life360</a>) is a real-time, mobile-first family tracking application. Users can create or join family groups using secure codes and share their live geographic coordinates on an interactive map. As family members move, their locations update instantly on the screen, providing continuous, real-time visibility of everyone's whereabouts. The application also tracks and displays device metrics such as battery life, smartphone orientation, and active network connection status.</p>
+
+<p align="justify">Additionally, a real-time video livestreaming feature allows users to broadcast their immediate surroundings directly to their connected family members.</p>
+
+---
+
+## Tech Stack <a name="tech-stack"></a>
+
+<div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
+
+This project is a native Android application built with Kotlin and structured around the MVVM pattern. The interface uses a hybrid approach, combining Jetpack Compose with traditional XML layouts. Real-time location tracking is handled via bi-directional WebSockets rather than standard HTTP polling. For offline resilience and security, the app caches essential data locally using Room and stores sensitive payloads like JWTs in encrypted preferences.
+
+### Libraries Used
+
+| Library | Description |
+| :--- | :--- |
+| **Jetpack Compose & Material 3** | Modern, declarative UI toolkit used for building responsive and beautiful native Android interfaces. |
+| **AndroidX Navigation** | Handles in-app routing, transitions, and passing safe arguments between screens/fragments. |
+| **Hilt (Dagger)** | Dependency injection framework to simplify architecture and manage application-wide dependencies. |
+| **Room** | SQLite abstraction layer for robust local database storage, used to save offline data like pinned families and favorite locations. |
+| **Retrofit & OkHttp** | Type-safe HTTP client and network interceptors for executing REST API requests and handling WebSockets. |
+| **Moshi** | Modern JSON serialization/deserialization library for Kotlin to easily parse API payloads. |
+| **Kotlin Coroutines** | Asynchronous programming design pattern for smoothly handling background tasks, network calls, and data streams. |
+| **Osmdroid** | Open-source mapping library to render the interactive live-tracking map without relying on paid map services. |
+| **Play Services Location** | Google's API to accurately fetch the user's real-time GPS coordinates for map positioning. |
+| **LiveKit** | Real-time WebRTC SDK utilized to power the bonus real-time video livestreaming feature. |
+| **Coil & Glide** | Fast, lightweight image loading libraries optimized for fetching and caching images like user avatars and family icons. |
+| **DataStore & Security Crypto** | Modern preference storage paired with EncryptedSharedPreferences to securely store sensitive data, such as JWT authentication tokens. |
+| **SwipeRefreshLayout** | Native Android UI component providing the standard pull-to-refresh functionality for lists and feeds. |
+
+---
+
+## Application Features <a name="features"></a>
+
+<div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
+
+### Authentication & Profile Management
+Secure your account using JWT token-based login and logout functionalities. The app gracefully handles expired sessions by redirecting users appropriately. Once inside, you can manage your personal profile, view your assigned avatar, and update your display name seamlessly.
+
+### Family Discovery & Management
+Easily manage your connections by discovering random families or viewing the ones you have already joined directly from the Home screen. You can create brand new families complete with custom icons and shareable 6-character invite codes, or join existing groups. For quick access, pin your most important families to save them locally using Room Database. We also included a dynamic search bar to filter through extensive family lists instantly without endless scrolling.
+
+### Live Interactive Map & Tracking
+Keep tabs on everyone's whereabouts on an interactive map powered by `osmdroid`. As family members move, their locations update in real-time via WebSockets without needing a manual refresh. The map displays your precise compass orientation, detects offline users (hiding members who stop broadcasting for 5 seconds), and even broadcasts the active internet connection type (WiFi or Mobile Data) of each user directly on their detail card.
+
+### Favorite Locations
+Important spots shouldn't be hard to find. Tap and save critical locations like Home, School, or the local grocery store directly onto the map. These favorite spots are persisted locally and marked with special UI pins for quick identification.
+
+### Real-Time Livestreaming
+Sometimes a map isn't enough. Powered by the LiveKit Android SDK, family members can start a live video broadcast to share their immediate surroundings with the rest of their group instantly, providing crucial visual context in unfamiliar environments or emergencies.
+
+### Global Network Sensing
+Stay informed about your connection stability. The application features a real-time global pop-up detection system that alerts you the moment your device loses internet connectivity, ensuring you are never caught off guard.
+
+---
+
+## Screenshots <a name="screenshots"></a>
+
+<div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
+
+### Authentication & Profile
+| Login | Profile |
+| :---: | :---: |
+| <img src="/screenshots/login.png" width="250px"> | <img src="/screenshots/profile.png" width="250px"> |
+
+### Dashboard & Family Organization
+| Home Dashboard | Discover & Search Families |
+| :---: | :---: |
+| <img src="/screenshots/home.png" width="250px"> | <img src="/screenshots/families.png" width="250px"> |
+| **Create New Family** | **Family Details** |
+| <img src="/screenshots/create_family.png" width="250px"> | <img src="/screenshots/family_detail.png" width="250px"> |
+
+### Live Tracking & Maps
+| Live Map View | Map User Details |
+| :---: | :---: |
+| <img src="/screenshots/map.png" width="250px"> | <img src="/screenshots/map_detail.png" width="250px"> |
+
+### Real-Time Livestreaming
+| Broadcasting Stream | Viewer Stream |
+| :---: | :---: |
+| <img src="/screenshots/broadcast.png" width="250px"> | <img src="/screenshots/viewer.png" width="250px"> |
+
+
+---
+
+## How to Run <a name="how-to-run"></a>
+
+<div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
+
+### Prerequisites
+* Android Studio (Koala or newer recommended)
+* Minimum SDK: Android 11 (API Level 30)
+* Target SDK: Android 15 (API Level 35)
+  
+> [!WARNING]  
+> This application was primarily developed and tested on Android 15 (API Level 35). While core functionalities are fully supported down to Android 11 (API Level 30), you may experience minor UI inconsistencies or layout variations on older operating systems.
+
+### Setup & Build
+1. Clone this repository.
+2. If utilizing the LiveKit Livestreaming feature, ensure your `livekit.tokens.baseUrl` property is set in your `local.properties` or gradle configuration.
+3. Sync Gradle and run the app on a physical device (Emulators may struggle with WebSockets, Location Services, and Camera hardware).
+
+### Local Backend (Optional)
+If the provided Labpro server is down, you can host the backend locally using [this repository](https://github.com/Labpro-22/if3210-backend-2026). Adjust the base URL in your Retrofit/WebSocket configuration to point to your local machine.
+
+---
+
+## Task Distribution <a name="task-distribution"></a>
+
+<div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
+
+| NIM | Name | Tasks |
+| :--- | :--- | :--- |
+| 13523002 | Refki Alfarizi |  |
+| 13523004 | Razi Rachman Widyadhana |  |
+| 13523061 | Darrel Adinarya Sunanda |  |
+
+---
+
+## Work Hours <a name="work-hours"></a>
+
+<div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
+
+| NIM | Name | Preparation (Hours) | Work (Hours) |
+| :--- | :--- | :---: | :---: |
+| 13523002 | Refki Alfarizi | [X] | [X] |
+| 13523004 | Razi Rachman Widyadhana | [X] | [X] |
+| 13523061 | Darrel Adinarya Sunanda | [X] | [X] |
+---
+
+<p align="center">
+   <em><strong>© 2026 PT Cianjur Tech Fund Tbk (CTF).</strong></em>
+</p>
