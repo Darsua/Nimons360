@@ -16,6 +16,8 @@ import android.view.ViewGroup
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doOnTextChanged
 import androidx.fragment.app.Fragment
@@ -125,6 +127,7 @@ class MapFragment : Fragment() {
         setupSearch()
         setupFab()
         setupGpsBanner()
+        setupKeyboardInsets()
         checkAndRequestPermission()
         observeState()
     }
@@ -150,6 +153,12 @@ class MapFragment : Fragment() {
         binding.rvSearchResults.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(requireContext())
         binding.rvSearchResults.adapter = searchResultAdapter
         binding.searchView.setupWithSearchBar(binding.searchBar)
+        binding.searchView.editText.setPaddingRelative(
+            binding.searchView.editText.paddingStart,
+            binding.searchView.editText.paddingTop,
+            dpToPx(48),
+            binding.searchView.editText.paddingBottom,
+        )
         binding.searchView.editText.doOnTextChanged { text, _, _, _ ->
             viewModel.updateSearchQuery(text?.toString() ?: "")
         }
@@ -166,6 +175,17 @@ class MapFragment : Fragment() {
             override fun longPressHelper(p: GeoPoint?) = false
         }
         overlays.add(MapEventsOverlay(receiver))
+    }
+
+    private fun setupKeyboardInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            if (isPlacementMode) {
+                val imeHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+                val activeMargin = dpToPx(Constants.MAP_PLACEMENT_PANEL_MARGIN_BOTTOM_ACTIVE_DP)
+                setPanelBottomMargin(if (imeHeight > 0) imeHeight + activeMargin else activeMargin)
+            }
+            insets
+        }
     }
 
     private fun setupGpsBanner() {
@@ -313,7 +333,7 @@ class MapFragment : Fragment() {
             infoWindow = null
             setOnMarkerClickListener { _, _ ->
                 selfPresenceSnapshot?.let { presence ->
-                    viewModel.setSelectedPresence(presence.copy(fullName = getString(R.string.map_me)))
+                    viewModel.setSelectedPresence(presence.copy(isSelf = true))
                     MemberInfoBottomSheet().show(childFragmentManager, MemberInfoBottomSheet.TAG)
                 }
                 true
