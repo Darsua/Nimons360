@@ -181,6 +181,13 @@ class MapViewModel @Inject constructor(
     private val _selectedPresence = MutableStateFlow<MemberPresence?>(null)
     val selectedPresence: StateFlow<MemberPresence?> = _selectedPresence.asStateFlow()
 
+    private val _isPlacementMode = MutableStateFlow(false)
+    val isPlacementMode: StateFlow<Boolean> = _isPlacementMode.asStateFlow()
+
+    fun setPlacementMode(active: Boolean) {
+        _isPlacementMode.value = active
+    }
+
     private val _selectedFavoriteLocation = MutableStateFlow<FavoriteLocationEntity?>(null)
     val selectedFavoriteLocation: StateFlow<FavoriteLocationEntity?> = _selectedFavoriteLocation.asStateFlow()
 
