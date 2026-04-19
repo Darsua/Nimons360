@@ -11,4 +11,5 @@ data class MemberPresence(
     val isCharging: Boolean,
     val internetStatus: String,
     val lastSeenAtMs: Long,
+    val isSelf: Boolean = false,
 )
