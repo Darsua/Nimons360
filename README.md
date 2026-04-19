@@ -200,7 +200,7 @@ If the provided Labpro server is down, you can host the backend locally using [t
 
 | NIM | Name | Tasks |
 | :--- | :--- | :--- |
-| 13523002 | Refki Alfarizi | Authentication, Profile Management, Home Dashboard, Create Family, Family Details, Real-Time Livestreaming, LiveKit Infrastructure |
+| 13523002 | Refki Alfarizi | Authentication, Profile Management, Home Dashboard, Create Family, Family Details, Real-Time Livestreaming, LiveKit Infrastructure, Design |
 | 13523004 | Razi Rachman Widyadhana | Live Interactive Map & Tracking, Orientation Sensor, User Pin Info, Favorite Locations, Search & Filter in Map, GPS Status Banner |
 | 13523061 | Darrel Adinarya Sunanda | Discover & Search Families, Families Menu, Local Pinning, Network Sensing Dialog, OpenAPI Specifications |
 
@@ -212,9 +212,9 @@ If the provided Labpro server is down, you can host the backend locally using [t
 
 | NIM | Name | Preparation (Hours) | Work (Hours) |
 | :--- | :--- | :---: | :---: |
-| 13523002 | Refki Alfarizi | 12 | 48 |
-| 13523004 | Razi Rachman Widyadhana | 8 | 40 |
-| 13523061 | Darrel Adinarya Sunanda | 8 | 40 |
+| 13523002 | Refki Alfarizi | 14 | 54 |
+| 13523004 | Razi Rachman Widyadhana | 8 | 30 |
+| 13523061 | Darrel Adinarya Sunanda | 6 | 26 |
 ---
 
 <p align="center">
