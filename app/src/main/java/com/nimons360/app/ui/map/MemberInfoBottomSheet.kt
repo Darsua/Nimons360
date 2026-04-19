@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.viewModels
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import androidx.core.view.isVisible
 import com.nimons360.app.R
 import com.nimons360.app.databinding.BottomSheetMemberInfoBinding
 import com.nimons360.app.domain.model.MemberPresence
@@ -50,6 +51,7 @@ class MemberInfoBottomSheet : BottomSheetDialogFragment() {
         }
 
         binding.tvName.text = presence.fullName
+        binding.tvMeTag.isVisible = presence.isSelf
         binding.tvEmail.text = presence.email
         binding.tvLocation.text = getString(
             R.string.map_location_coords,
