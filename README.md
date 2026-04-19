@@ -138,26 +138,32 @@ Stay informed about your connection stability. The application features a real-t
 <div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
 
 ### Authentication & Profile
-| Login | Profile |
-| :---: | :---: |
-| <img src="/screenshots/login.png" width="250px"> | <img src="/screenshots/profile.png" width="250px"> |
+| Login | Profile View | Profile Edit |
+| :---: | :---: | :---: |
+| <img src="/screenshots/login.png" width="250px"> | <img src="/screenshots/profile-view.png" width="250px"> | <img src="/screenshots/profile-edit.png" width="250px"> |
 
 ### Dashboard & Family Organization
-| Home Dashboard | Discover & Search Families |
-| :---: | :---: |
-| <img src="/screenshots/home.png" width="250px"> | <img src="/screenshots/families.png" width="250px"> |
-| **Create New Family** | **Family Details** |
-| <img src="/screenshots/create_family.png" width="250px"> | <img src="/screenshots/family_detail.png" width="250px"> |
+| Home Dashboard | Discover Families | My Families |
+| :---: | :---: | :---: |
+| <img src="/screenshots/home.png" width="250px"> | <img src="/screenshots/families-all.png" width="250px"> | <img src="/screenshots/families-my.png" width="250px"> |
+| **Search Families** | **Create Family** | **Join Family** |
+| <img src="/screenshots/families-search.png" width="250px"> | <img src="/screenshots/family-create.png" width="250px"> | <img src="/screenshots/family-join.png" width="250px"> |
+| **Family Details (Open)** | **Family Details (Close)** | |
+| <img src="/screenshots/family-detail-open.png" width="250px"> | <img src="/screenshots/family-detail-close.png" width="250px"> | |
 
 ### Live Tracking & Maps
-| Live Map View | Map User Details |
-| :---: | :---: |
-| <img src="/screenshots/map.png" width="250px"> | <img src="/screenshots/map_detail.png" width="250px"> |
+| Map View | Map User Info | Map Own Info |
+| :---: | :---: | :---: |
+| <img src="/screenshots/map-view.png" width="250px"> | <img src="/screenshots/map-user-info.png" width="250px"> | <img src="/screenshots/map-own-info.png" width="250px"> |
+| **Map Fav Info** | **Map Fav Location** | **Map Filter** |
+| <img src="/screenshots/map-fav-info.png" width="250px"> | <img src="/screenshots/map-fav-location.png" width="250px"> | <img src="/screenshots/map-filter.png" width="250px"> |
+| **Map Search** | **Map GPS Off** | **Map GPS Pause** |
+| <img src="/screenshots/map-search.png" width="250px"> | <img src="/screenshots/map-gps-off.png" width="250px"> | <img src="/screenshots/map-gps-pause.png" width="250px"> |
 
 ### Real-Time Livestreaming
 | Broadcasting Stream | Viewer Stream |
 | :---: | :---: |
-| <img src="/screenshots/broadcast.png" width="250px"> | <img src="/screenshots/viewer.png" width="250px"> |
+| <img src="/screenshots/live-broadcaster.png" width="250px"> | <img src="/screenshots/live-viewer.png" width="250px"> |
 
 
 ---
@@ -190,9 +196,9 @@ If the provided Labpro server is down, you can host the backend locally using [t
 
 | NIM | Name | Tasks |
 | :--- | :--- | :--- |
-| 13523002 | Refki Alfarizi |  |
-| 13523004 | Razi Rachman Widyadhana |  |
-| 13523061 | Darrel Adinarya Sunanda |  |
+| 13523002 | Refki Alfarizi | Authentication, Profile Management, Home Dashboard, Create Family, Family Details, Real-Time Livestreaming, LiveKit Infrastructure |
+| 13523004 | Razi Rachman Widyadhana | Live Interactive Map & Tracking, Favorite Locations, Orientation Sensor, GPS Status Banner |
+| 13523061 | Darrel Adinarya Sunanda | Discover & Search Families, Families Menu, Local Pinning, Network Sensing Dialog, OpenAPI Specifications |
 
 ---
 
@@ -202,9 +208,9 @@ If the provided Labpro server is down, you can host the backend locally using [t
 
 | NIM | Name | Preparation (Hours) | Work (Hours) |
 | :--- | :--- | :---: | :---: |
-| 13523002 | Refki Alfarizi | [X] | [X] |
-| 13523004 | Razi Rachman Widyadhana | [X] | [X] |
-| 13523061 | Darrel Adinarya Sunanda | [X] | [X] |
+| 13523002 | Refki Alfarizi | 5 | 40 |
+| 13523004 | Razi Rachman Widyadhana | 5 | 40 |
+| 13523061 | Darrel Adinarya Sunanda | 5 | 40 |
 ---
 
 <p align="center">
