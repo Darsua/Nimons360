@@ -160,11 +160,15 @@ Stay informed about your connection stability. The application features a real-t
 | **Map Search** | **Map GPS Off** | **Map GPS Pause** |
 | <img src="/screenshots/map-search.png" width="250px"> | <img src="/screenshots/map-gps-off.png" width="250px"> | <img src="/screenshots/map-gps-pause.png" width="250px"> |
 
+### Network
+| Network Sensing |
+| :---: |
+| <img src="/screenshots/internet-off.png" width="250px"> |
+
 ### Real-Time Livestreaming
 | Broadcasting Stream | Viewer Stream |
 | :---: | :---: |
 | <img src="/screenshots/live-broadcaster.png" width="250px"> | <img src="/screenshots/live-viewer.png" width="250px"> |
-
 
 ---
 
