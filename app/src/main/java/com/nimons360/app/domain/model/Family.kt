@@ -1,12 +1,17 @@
 package com.nimons360.app.domain.model
 
+data class MemberAvatar(
+    val name: String,
+    val photoUrl: String?,
+)
+
 data class MyFamily(
     val id: Int,
     val name: String,
     val iconUrl: String,
     val familyCode: String,
     val memberCount: Int,
-    val memberNames: List<String>,
+    val memberAvatars: List<MemberAvatar>,
     val isLive: Boolean = false,
     val liveHostName: String? = null,
 )
@@ -16,7 +21,7 @@ data class DiscoverFamily(
     val name: String,
     val iconUrl: String,
     val memberCount: Int,
-    val memberNames: List<String>
+    val memberAvatars: List<MemberAvatar>,
 )
 
 data class FamilyDetail(
@@ -35,7 +40,8 @@ data class FamilyMember(
     val id: Int?,
     val fullName: String,
     val email: String,
-    val joinedAt: String?
+    val joinedAt: String?,
+    val profileImageUrl: String? = null,
 )
 
 data class Family(

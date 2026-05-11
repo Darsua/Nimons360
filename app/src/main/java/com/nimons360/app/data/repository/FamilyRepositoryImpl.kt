@@ -11,6 +11,7 @@ import com.nimons360.app.domain.model.DiscoverFamily
 import com.nimons360.app.domain.model.Family
 import com.nimons360.app.domain.model.FamilyDetail
 import com.nimons360.app.domain.model.FamilyMember
+import com.nimons360.app.domain.model.MemberAvatar
 import com.nimons360.app.domain.model.MyFamily
 import com.nimons360.app.util.safeApiCall
 import javax.inject.Inject
@@ -53,7 +54,7 @@ class FamilyRepositoryImpl @Inject constructor(
         iconUrl = iconUrl,
         familyCode = familyCode,
         memberCount = members.size,
-        memberNames = members.map { it.fullName }
+        memberAvatars = members.map { MemberAvatar(it.fullName, it.profileImageUrl) },
     )
 
     private fun DiscoverFamilyDto.toDomain() = DiscoverFamily(
@@ -61,7 +62,7 @@ class FamilyRepositoryImpl @Inject constructor(
         name = name,
         iconUrl = iconUrl,
         memberCount = members.size,
-        memberNames = members.map { it.fullName }
+        memberAvatars = members.map { MemberAvatar(it.fullName, it.profileImageUrl) },
     )
 
     private fun FamilyDetailDto.toDomain() = FamilyDetail(
@@ -76,9 +77,10 @@ class FamilyRepositoryImpl @Inject constructor(
                 id = it.id,
                 fullName = it.fullName,
                 email = it.email,
-                joinedAt = it.joinedAt
+                joinedAt = it.joinedAt,
+                profileImageUrl = it.profileImageUrl,
             )
-        }
+        },
     )
 
     private fun FamilyDto.toDomain() = Family(

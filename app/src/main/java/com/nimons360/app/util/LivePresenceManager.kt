@@ -31,6 +31,7 @@ class LivePresenceManager @Inject constructor(
     private val locationProvider: LocationProvider,
     private val orientationSensorManager: OrientationSensorManager,
     private val batteryInfoProvider: BatteryInfoProvider,
+    private val preferencesManager: PreferencesManager,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -39,6 +40,16 @@ class LivePresenceManager @Inject constructor(
 
     private val _memberPresences = MutableStateFlow<Map<Int, MemberPresence>>(emptyMap())
     val memberPresences: StateFlow<Map<Int, MemberPresence>> = _memberPresences.asStateFlow()
+
+    @Volatile private var isLocationSharingEnabled = true
+
+    init {
+        scope.launch {
+            preferencesManager.isLocationSharingEnabled.collect { enabled ->
+                isLocationSharingEnabled = enabled
+            }
+        }
+    }
 
     @Volatile private var webSocket: WebSocket? = null
     @Volatile private var isStarted = false
@@ -172,7 +183,7 @@ class LivePresenceManager @Inject constructor(
 
     private fun sendPresenceUpdate() {
         val socket = webSocket ?: return
-        val location = locationProvider.location.value
+        val location = if (isLocationSharingEnabled) locationProvider.location.value else null
         val familyId = broadcastingFamilyId
 
         val streamingObject = JSONObject().apply {
@@ -234,6 +245,7 @@ class LivePresenceManager @Inject constructor(
                 isCharging = payload.optBoolean("isCharging", false),
                 internetStatus = payload.optString("internetStatus", "mobile"),
                 lastSeenAtMs = now,
+                profileImageUrl = payload.optString("profileImageUrl").takeIf { it.isNotBlank() },
             )
             _memberPresences.value = _memberPresences.value + (userId to presence)
         }

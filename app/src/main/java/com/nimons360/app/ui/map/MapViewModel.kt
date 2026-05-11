@@ -14,6 +14,7 @@ import com.nimons360.app.util.LivePresenceManager
 import com.nimons360.app.util.LocationProvider
 import com.nimons360.app.util.NetworkObserver
 import com.nimons360.app.util.OrientationSensorManager
+import com.nimons360.app.util.PreferencesManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,6 +35,7 @@ class MapViewModel @Inject constructor(
     private val userRepository: UserRepository,
     private val favoriteLocationDao: FavoriteLocationDao,
     private val familyRepository: FamilyRepository,
+    private val preferencesManager: PreferencesManager,
 ) : ViewModel() {
 
     val currentLocation = locationProvider.location
@@ -52,6 +54,9 @@ class MapViewModel @Inject constructor(
 
     val favoriteLocations: StateFlow<List<FavoriteLocationEntity>> = favoriteLocationDao.getAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val isLocationSharingEnabled: StateFlow<Boolean> = preferencesManager.isLocationSharingEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     private val _currentUser = MutableStateFlow<User?>(null)
 
@@ -97,7 +102,7 @@ class MapViewModel @Inject constructor(
         else {
             val family = families.find { it.id == selectedId }
             if (family == null) withLocation
-            else withLocation.filter { (_, p) -> p.fullName in family.memberNames }
+            else withLocation.filter { (_, p) -> family.memberAvatars.any { it.name == p.fullName } }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 

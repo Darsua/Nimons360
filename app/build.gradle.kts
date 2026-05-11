@@ -124,6 +124,9 @@ dependencies {
     // SwipeRefreshLayout
     implementation(libs.swiperefreshlayout)
 
+    // Image crop
+    implementation(libs.ucrop)
+
     // Tests
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

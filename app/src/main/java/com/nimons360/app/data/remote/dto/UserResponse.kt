@@ -10,7 +10,8 @@ data class UserResponse(
     val email: String,
     @Json(name = "fullName") val fullName: String,
     val createdAt: String,
-    val updatedAt: String
+    val updatedAt: String,
+    @Json(name = "profileImageUrl") val profileImageUrl: String? = null,
 )
 
 @JsonClass(generateAdapter = true)

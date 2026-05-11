@@ -27,7 +27,8 @@ data class MemberDto(
     @Json(name = "fullName") val fullName: String,
     val email: String,
     val id: Int? = null,
-    val joinedAt: String? = null
+    val joinedAt: String? = null,
+    @Json(name = "profileImageUrl") val profileImageUrl: String? = null,
 )
 
 @JsonClass(generateAdapter = true)

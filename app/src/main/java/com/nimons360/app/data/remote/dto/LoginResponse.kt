@@ -15,5 +15,6 @@ data class UserDto(
     val id: Int,
     val nim: String,
     val email: String,
-    @Json(name = "fullName") val fullName: String
+    @Json(name = "fullName") val fullName: String,
+    @Json(name = "profileImageUrl") val profileImageUrl: String? = null,
 )
