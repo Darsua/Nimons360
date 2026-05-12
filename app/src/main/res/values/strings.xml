@@ -198,4 +198,17 @@
     <string name="livestream_interaction_unavailable">Interaction is available after stream is connected.</string>
     <string name="no_network_title">No Internet Connection</string>
     <string name="no_network_message">Please check your internet connection to continue using Nimons360.</string>
+
+    <!-- Share Family -->
+    <string name="share_family">Share Family</string>
+    <string name="share_qr">Share QR</string>
+    <string name="share_link">Share Link</string>
+    <string name="scan_to_join">Scan to join</string>
+    <string name="share_preparing">Preparing share…</string>
+
+    <!-- Deep Link Join -->
+    <string name="deep_link_join_title">Join family?</string>
+    <string name="deep_link_join_message">Are you sure you want to join %1$s?</string>
+    <string name="deep_link_already_member_title">Already a member</string>
+    <string name="deep_link_already_member_message">You are already in %1$s.</string>
 </resources>

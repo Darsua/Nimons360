@@ -50,7 +50,13 @@
             app:argType="integer" />
         <argument
             android:name="familyName"
-            app:argType="string" />
+            app:argType="string"
+            android:defaultValue="" />
+        <argument
+            android:name="familyCode"
+            app:argType="string"
+            android:defaultValue="" />
+        <deepLink app:uri="nimons360://family/{familyId}?code={familyCode}" />
     </fragment>
 
     <fragment

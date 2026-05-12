@@ -11,7 +11,9 @@ data class FamilyDetailUiState(
     val isLive: Boolean = false,
     val liveHostName: String? = null,
     val errorMessage: String? = null,
-    val joinCodeError: String? = null
+    val joinCodeError: String? = null,
+    val deepLinkFamilyCode: String? = null,
+    val openedFromDeepLink: Boolean = false,
 )
 
 sealed interface FamilyDetailEvent {
