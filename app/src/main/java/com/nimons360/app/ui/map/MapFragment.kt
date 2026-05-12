@@ -70,6 +70,8 @@ class MapFragment : Fragment() {
     private val photoLoadingIds = mutableSetOf<Int>()
     private var currentUserMarker: Marker? = null
     private var selfPresenceSnapshot: MemberPresence? = null
+    private var selfPhotoBitmap: Bitmap? = null
+    private var selfPhotoLoading = false
     private var hasAutocentered = false
     private var lastArrowHeading = Float.NaN
 
@@ -359,7 +361,15 @@ class MapFragment : Fragment() {
                 launch { viewModel.isPlacementMode.collect { applyPlacementModeViews(it) } }
                 launch { viewModel.currentLocation.collect { onLocationChanged() } }
                 launch { viewModel.compassHeading.collect { heading -> updateUserMarkerHeading(heading) } }
-                launch { viewModel.selfPresence.collect { selfPresenceSnapshot = it } }
+                launch {
+                    viewModel.selfPresence.collect { presence ->
+                        selfPresenceSnapshot = presence
+                        val photoUrl = presence?.profileImageUrl
+                        if (!photoUrl.isNullOrBlank() && selfPhotoBitmap == null && !selfPhotoLoading) {
+                            loadSelfPhoto(photoUrl)
+                        }
+                    }
+                }
                 launch { viewModel.gpsBannerState.collect { updateGpsBanner(it) } }
                 launch { viewModel.isLocationSharingEnabled.collect { enabled ->
                     binding.bannerLocationSharingOff.isVisible = !enabled
@@ -402,9 +412,38 @@ class MapFragment : Fragment() {
         val marker = currentUserMarker ?: return
         if (!lastArrowHeading.isNaN() && abs(heading - lastArrowHeading) < Constants.MAP_PIN_ARROW_HEADING_THRESHOLD_DEG) return
         lastArrowHeading = heading
+        refreshSelfMarkerIcon()
+    }
+
+    private fun refreshSelfMarkerIcon() {
+        val marker = currentUserMarker ?: return
         val primaryColor = ContextCompat.getColor(requireContext(), R.color.primary)
-        marker.icon = BitmapDrawable(resources, createPinBitmap(primaryColor, heading, ::drawPersonInner))
+        val heading = lastArrowHeading.takeIf { !it.isNaN() } ?: 0f
+        val photo = selfPhotoBitmap
+        val drawInner: (Canvas, Paint, Float, Float, Float) -> Unit = if (photo != null) {
+            { canvas, _, cx, cy, cr -> drawPhotoInner(canvas, photo, cx, cy, cr) }
+        } else {
+            ::drawPersonInner
+        }
+        marker.icon = BitmapDrawable(resources, createPinBitmap(primaryColor, heading, drawInner))
         binding.mapView.invalidate()
+    }
+
+    private fun loadSelfPhoto(photoUrl: String) {
+        selfPhotoLoading = true
+        Glide.with(this)
+            .asBitmap()
+            .load(photoUrl)
+            .into(object : CustomTarget<Bitmap>() {
+                override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
+                    selfPhotoLoading = false
+                    selfPhotoBitmap = resource
+                    refreshSelfMarkerIcon()
+                }
+                override fun onLoadCleared(placeholder: Drawable?) {
+                    selfPhotoLoading = false
+                }
+            })
     }
 
     private fun updateMemberMarkers(presences: Map<Int, MemberPresence>) {

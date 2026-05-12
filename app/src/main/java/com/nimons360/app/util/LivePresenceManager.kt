@@ -245,7 +245,8 @@ class LivePresenceManager @Inject constructor(
                 isCharging = payload.optBoolean("isCharging", false),
                 internetStatus = payload.optString("internetStatus", "mobile"),
                 lastSeenAtMs = now,
-                profileImageUrl = payload.optString("profileImageUrl").takeIf { it.isNotBlank() },
+                profileImageUrl = payload.optString("profileImageUrl").takeIf { it.isNotBlank() }
+                    ?.let { if (it.startsWith("/")) "${Constants.BASE_URL.trimEnd('/')}$it" else it },
             )
             _memberPresences.value = _memberPresences.value + (userId to presence)
         }
@@ -254,7 +255,7 @@ class LivePresenceManager @Inject constructor(
         val streaming = metadata.optJSONObject("streaming") ?: return
         val streamFamilyId = streaming.optInt("familyId", -1).takeIf { it > 0 } ?: run {
             if (!streaming.optBoolean("active", false) && userId != null) {
-                // active=false with no familyId — find and remove any badge for this broadcaster
+                // active=false with no familyId, find and remove any badge for this broadcaster
                 _liveFamilyBadges.value = _liveFamilyBadges.value.filterValues {
                     it.broadcasterIdentity != userId.toString()
                 }

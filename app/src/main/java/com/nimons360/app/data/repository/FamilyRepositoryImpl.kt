@@ -13,8 +13,12 @@ import com.nimons360.app.domain.model.FamilyDetail
 import com.nimons360.app.domain.model.FamilyMember
 import com.nimons360.app.domain.model.MemberAvatar
 import com.nimons360.app.domain.model.MyFamily
+import com.nimons360.app.util.Constants
 import com.nimons360.app.util.safeApiCall
 import javax.inject.Inject
+
+private fun String?.toAbsoluteImageUrl(): String? =
+    this?.let { if (it.startsWith("/")) "${Constants.BASE_URL.trimEnd('/')}$it" else it }
 
 class FamilyRepositoryImpl @Inject constructor(
     private val api: Nimons360Api
@@ -54,7 +58,7 @@ class FamilyRepositoryImpl @Inject constructor(
         iconUrl = iconUrl,
         familyCode = familyCode,
         memberCount = members.size,
-        memberAvatars = members.map { MemberAvatar(it.fullName, it.profileImageUrl) },
+        memberAvatars = members.map { MemberAvatar(it.fullName, it.profileImageUrl.toAbsoluteImageUrl()) },
     )
 
     private fun DiscoverFamilyDto.toDomain() = DiscoverFamily(
@@ -62,7 +66,7 @@ class FamilyRepositoryImpl @Inject constructor(
         name = name,
         iconUrl = iconUrl,
         memberCount = members.size,
-        memberAvatars = members.map { MemberAvatar(it.fullName, it.profileImageUrl) },
+        memberAvatars = members.map { MemberAvatar(it.fullName, it.profileImageUrl.toAbsoluteImageUrl()) },
     )
 
     private fun FamilyDetailDto.toDomain() = FamilyDetail(
@@ -78,7 +82,7 @@ class FamilyRepositoryImpl @Inject constructor(
                 fullName = it.fullName,
                 email = it.email,
                 joinedAt = it.joinedAt,
-                profileImageUrl = it.profileImageUrl,
+                profileImageUrl = it.profileImageUrl.toAbsoluteImageUrl(),
             )
         },
     )

@@ -8,6 +8,7 @@ import com.nimons360.app.data.remote.api.Nimons360Api
 import com.nimons360.app.data.remote.dto.UpdateNameRequest
 import com.nimons360.app.data.remote.dto.UserResponse
 import com.nimons360.app.domain.model.User
+import com.nimons360.app.util.Constants
 import com.nimons360.app.util.safeApiCall
 import dagger.hilt.android.qualifiers.ApplicationContext
 import okhttp3.MultipartBody
@@ -57,10 +58,13 @@ class UserRepositoryImpl @Inject constructor(
     }
 }
 
+private fun String?.toAbsoluteImageUrl(): String? =
+    this?.let { if (it.startsWith("/")) "${Constants.BASE_URL.trimEnd('/')}$it" else it }
+
 private fun UserResponse.toDomain() = User(
     id = id,
     nim = nim,
     email = email,
     fullName = fullName,
-    profileImageUrl = profileImageUrl,
+    profileImageUrl = profileImageUrl.toAbsoluteImageUrl(),
 )

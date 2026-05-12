@@ -77,6 +77,7 @@ class MapViewModel @Inject constructor(
             isCharging = batteryInfoProvider.isCharging(),
             internetStatus = if (networkObserver.getNetworkType() == "wifi") "wifi" else "mobile",
             lastSeenAtMs = System.currentTimeMillis(),
+            profileImageUrl = user.profileImageUrl,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

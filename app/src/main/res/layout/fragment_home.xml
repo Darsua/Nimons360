@@ -171,19 +171,33 @@
                 android:textAppearance="?attr/textAppearanceTitleMedium"
                 android:textColor="@color/primary" />
 
-            <TextView
-                android:id="@+id/tv_avatar"
+            <FrameLayout
+                android:id="@+id/avatar_container"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
-                android:background="@drawable/bg_avatar_circle"
                 android:clickable="true"
                 android:contentDescription="@string/profile"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
-                android:gravity="center"
-                android:textColor="@color/white"
-                android:textStyle="bold"
-                android:transitionName="@string/profile_shared_element" />
+                android:transitionName="@string/profile_shared_element">
+
+                <TextView
+                    android:id="@+id/tv_avatar"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_avatar_circle"
+                    android:gravity="center"
+                    android:textColor="@color/white"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/iv_avatar_photo"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:contentDescription="@null"
+                    android:visibility="gone" />
+
+            </FrameLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

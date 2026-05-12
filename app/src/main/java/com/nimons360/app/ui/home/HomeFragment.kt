@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.os.bundleOf
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -15,6 +16,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.FragmentNavigatorExtras
 import androidx.navigation.fragment.findNavController
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.google.android.material.snackbar.Snackbar
 import com.nimons360.app.R
 import com.nimons360.app.databinding.FragmentHomeBinding
@@ -101,9 +104,9 @@ class HomeFragment : Fragment() {
     }
 
     private fun setupAvatar() {
-        binding.tvAvatar.setOnClickListener {
+        binding.avatarContainer.setOnClickListener {
             val extras = FragmentNavigatorExtras(
-                binding.tvAvatar to getString(R.string.profile_shared_element)
+                binding.avatarContainer to getString(R.string.profile_shared_element)
             )
             findNavController().navigate(R.id.profileFragment, null, null, extras)
         }
@@ -118,6 +121,40 @@ class HomeFragment : Fragment() {
                         }
                         binding.tvAvatar.text =
                             user.fullName.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+
+                        if (!user.profileImageUrl.isNullOrBlank()) {
+                            Glide.with(this@HomeFragment)
+                                .load(user.profileImageUrl)
+                                .circleCrop()
+                                .transition(DrawableTransitionOptions.withCrossFade(150))
+                                .listener(object : com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable> {
+                                    override fun onResourceReady(
+                                        resource: android.graphics.drawable.Drawable,
+                                        model: Any,
+                                        target: com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable>?,
+                                        dataSource: com.bumptech.glide.load.DataSource,
+                                        isFirstResource: Boolean,
+                                    ): Boolean {
+                                        binding.ivAvatarPhoto.isVisible = true
+                                        binding.tvAvatar.isVisible = false
+                                        return false
+                                    }
+                                    override fun onLoadFailed(
+                                        e: com.bumptech.glide.load.engine.GlideException?,
+                                        model: Any?,
+                                        target: com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable>,
+                                        isFirstResource: Boolean,
+                                    ): Boolean {
+                                        binding.ivAvatarPhoto.isVisible = false
+                                        binding.tvAvatar.isVisible = true
+                                        return false
+                                    }
+                                })
+                                .into(binding.ivAvatarPhoto)
+                        } else {
+                            binding.ivAvatarPhoto.isVisible = false
+                            binding.tvAvatar.isVisible = true
+                        }
                     }
                 }
             }
