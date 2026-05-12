@@ -14,10 +14,13 @@ import com.nimons360.app.data.remote.dto.LoginResponse
 import com.nimons360.app.data.remote.dto.MyFamilyDto
 import com.nimons360.app.data.remote.dto.UpdateNameRequest
 import com.nimons360.app.data.remote.dto.UserResponse
+import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
 
 interface Nimons360Api {
@@ -30,6 +33,10 @@ interface Nimons360Api {
 
     @PATCH("api/me")
     suspend fun updateMe(@Body request: UpdateNameRequest): ApiWrapper<UserResponse>
+
+    @Multipart
+    @POST("api/me/photo")
+    suspend fun uploadPhoto(@Part photo: MultipartBody.Part): ApiWrapper<UserResponse>
 
     @GET("api/families")
     suspend fun getAllFamilies(): ApiWrapper<List<FamilyDto>>

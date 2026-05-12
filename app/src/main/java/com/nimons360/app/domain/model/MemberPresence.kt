@@ -12,4 +12,5 @@ data class MemberPresence(
     val internetStatus: String,
     val lastSeenAtMs: Long,
     val isSelf: Boolean = false,
+    val profileImageUrl: String? = null,
 )

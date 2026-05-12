@@ -85,6 +85,7 @@ import coil.compose.AsyncImage
 import com.nimons360.app.R
 import com.nimons360.app.domain.model.FamilyDetail
 import com.nimons360.app.domain.model.FamilyMember
+import com.nimons360.app.ui.components.AvatarImage
 import com.nimons360.app.ui.theme.Nimons360Theme
 import com.nimons360.app.util.toAvatarColor
 import dagger.hilt.android.AndroidEntryPoint
@@ -826,20 +827,12 @@ class FamilyDetailFragment : Fragment() {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Surface(
+                    AvatarImage(
+                        name = member.fullName,
+                        photoUrl = member.profileImageUrl,
                         modifier = Modifier.size(36.dp),
-                        shape = CircleShape,
-                        color = Color(member.fullName.toAvatarColor())
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = member.fullName.firstOrNull()?.uppercaseChar()?.toString().orEmpty(),
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                        }
-                    }
+                        textStyle = MaterialTheme.typography.labelMedium,
+                    )
 
                     Spacer(modifier = Modifier.width(10.dp))
 

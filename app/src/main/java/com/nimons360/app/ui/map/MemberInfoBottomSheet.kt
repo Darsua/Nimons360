@@ -5,9 +5,11 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.fragment.app.viewModels
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import androidx.core.view.isVisible
+import androidx.fragment.app.viewModels
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
+import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.nimons360.app.R
 import com.nimons360.app.databinding.BottomSheetMemberInfoBinding
 import com.nimons360.app.domain.model.MemberPresence
@@ -48,6 +50,37 @@ class MemberInfoBottomSheet : BottomSheetDialogFragment() {
         binding.tvAvatar.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(avatarColor)
+        }
+
+        if (!presence.profileImageUrl.isNullOrBlank()) {
+            Glide.with(this)
+                .load(presence.profileImageUrl)
+                .circleCrop()
+                .transition(DrawableTransitionOptions.withCrossFade(150))
+                .listener(object : com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable> {
+                    override fun onResourceReady(
+                        resource: android.graphics.drawable.Drawable,
+                        model: Any, target: com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable>?,
+                        dataSource: com.bumptech.glide.load.DataSource, isFirstResource: Boolean,
+                    ): Boolean {
+                        binding.ivAvatarPhoto.isVisible = true
+                        binding.tvAvatar.isVisible = false
+                        return false
+                    }
+                    override fun onLoadFailed(
+                        e: com.bumptech.glide.load.engine.GlideException?, model: Any?,
+                        target: com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable>,
+                        isFirstResource: Boolean,
+                    ): Boolean {
+                        binding.ivAvatarPhoto.isVisible = false
+                        binding.tvAvatar.isVisible = true
+                        return false
+                    }
+                })
+                .into(binding.ivAvatarPhoto)
+        } else {
+            binding.ivAvatarPhoto.isVisible = false
+            binding.tvAvatar.isVisible = true
         }
 
         binding.tvName.text = presence.fullName

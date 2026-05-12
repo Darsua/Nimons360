@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -25,8 +26,10 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.bumptech.glide.Glide
+import com.bumptech.glide.request.target.CustomTarget
+import com.bumptech.glide.request.transition.Transition
 import com.google.android.material.chip.Chip
-
 import com.google.android.material.snackbar.Snackbar
 import com.nimons360.app.R
 import com.nimons360.app.data.local.db.entity.FavoriteLocationEntity
@@ -63,8 +66,12 @@ class MapFragment : Fragment() {
 
     private val memberMarkers = mutableMapOf<Int, Marker>()
     private val favoriteMarkers = mutableMapOf<Int, Marker>()
+    private val memberPhotoBitmaps = mutableMapOf<Int, Bitmap>()
+    private val photoLoadingIds = mutableSetOf<Int>()
     private var currentUserMarker: Marker? = null
     private var selfPresenceSnapshot: MemberPresence? = null
+    private var selfPhotoBitmap: Bitmap? = null
+    private var selfPhotoLoading = false
     private var hasAutocentered = false
     private var lastArrowHeading = Float.NaN
 
@@ -354,8 +361,19 @@ class MapFragment : Fragment() {
                 launch { viewModel.isPlacementMode.collect { applyPlacementModeViews(it) } }
                 launch { viewModel.currentLocation.collect { onLocationChanged() } }
                 launch { viewModel.compassHeading.collect { heading -> updateUserMarkerHeading(heading) } }
-                launch { viewModel.selfPresence.collect { selfPresenceSnapshot = it } }
+                launch {
+                    viewModel.selfPresence.collect { presence ->
+                        selfPresenceSnapshot = presence
+                        val photoUrl = presence?.profileImageUrl
+                        if (!photoUrl.isNullOrBlank() && selfPhotoBitmap == null && !selfPhotoLoading) {
+                            loadSelfPhoto(photoUrl)
+                        }
+                    }
+                }
                 launch { viewModel.gpsBannerState.collect { updateGpsBanner(it) } }
+                launch { viewModel.isLocationSharingEnabled.collect { enabled ->
+                    binding.bannerLocationSharingOff.isVisible = !enabled
+                } }
                 launch { viewModel.visiblePresences.collect { updateMemberMarkers(it) } }
                 launch { viewModel.myFamilies.collect { buildFamilyChips(it) } }
                 launch { viewModel.favoriteLocations.collect { updateFavoriteMarkers(it) } }
@@ -394,39 +412,62 @@ class MapFragment : Fragment() {
         val marker = currentUserMarker ?: return
         if (!lastArrowHeading.isNaN() && abs(heading - lastArrowHeading) < Constants.MAP_PIN_ARROW_HEADING_THRESHOLD_DEG) return
         lastArrowHeading = heading
+        refreshSelfMarkerIcon()
+    }
+
+    private fun refreshSelfMarkerIcon() {
+        val marker = currentUserMarker ?: return
         val primaryColor = ContextCompat.getColor(requireContext(), R.color.primary)
-        marker.icon = BitmapDrawable(resources, createPinBitmap(primaryColor, heading, ::drawPersonInner))
+        val heading = lastArrowHeading.takeIf { !it.isNaN() } ?: 0f
+        val photo = selfPhotoBitmap
+        val drawInner: (Canvas, Paint, Float, Float, Float) -> Unit = if (photo != null) {
+            { canvas, _, cx, cy, cr -> drawPhotoInner(canvas, photo, cx, cy, cr) }
+        } else {
+            ::drawPersonInner
+        }
+        marker.icon = BitmapDrawable(resources, createPinBitmap(primaryColor, heading, drawInner))
         binding.mapView.invalidate()
+    }
+
+    private fun loadSelfPhoto(photoUrl: String) {
+        selfPhotoLoading = true
+        Glide.with(this)
+            .asBitmap()
+            .load(photoUrl)
+            .into(object : CustomTarget<Bitmap>() {
+                override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
+                    selfPhotoLoading = false
+                    selfPhotoBitmap = resource
+                    refreshSelfMarkerIcon()
+                }
+                override fun onLoadCleared(placeholder: Drawable?) {
+                    selfPhotoLoading = false
+                }
+            })
     }
 
     private fun updateMemberMarkers(presences: Map<Int, MemberPresence>) {
         val staleIds = memberMarkers.keys - presences.keys
         staleIds.forEach { id ->
             binding.mapView.overlays.remove(memberMarkers.remove(id))
+            memberPhotoBitmaps.remove(id)
+            photoLoadingIds.remove(id)
         }
 
         presences.forEach { (userId, presence) ->
-            val initial = presence.fullName.firstOrNull()?.uppercaseChar() ?: '?'
             val color = presence.fullName.toAvatarColor()
+            val photo = memberPhotoBitmaps[userId]
+            val drawInner = buildDrawInner(presence, photo)
+
             val existing = memberMarkers[userId]
             if (existing != null) {
                 existing.position = GeoPoint(presence.latitude, presence.longitude)
-                existing.icon = BitmapDrawable(
-                    resources,
-                    createPinBitmap(color, presence.rotation) { canvas, paint, cx, cy, cr ->
-                        drawLetterInner(canvas, paint, cx, cy, cr, initial)
-                    }
-                )
+                existing.icon = BitmapDrawable(resources, createPinBitmap(color, presence.rotation, drawInner))
             } else {
                 val marker = Marker(binding.mapView).apply {
                     position = GeoPoint(presence.latitude, presence.longitude)
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                    icon = BitmapDrawable(
-                        resources,
-                        createPinBitmap(color, presence.rotation) { canvas, paint, cx, cy, cr ->
-                            drawLetterInner(canvas, paint, cx, cy, cr, initial)
-                        }
-                    )
+                    icon = BitmapDrawable(resources, createPinBitmap(color, presence.rotation, drawInner))
                     setOnMarkerClickListener { _, _ ->
                         viewModel.setSelectedPresence(presence)
                         MemberInfoBottomSheet().show(childFragmentManager, MemberInfoBottomSheet.TAG)
@@ -436,9 +477,76 @@ class MapFragment : Fragment() {
                 binding.mapView.overlays.add(marker)
                 memberMarkers[userId] = marker
             }
+
+            if (!presence.profileImageUrl.isNullOrBlank()
+                && photo == null
+                && !photoLoadingIds.contains(userId)
+            ) {
+                loadMemberPhoto(userId, presence.profileImageUrl)
+            }
         }
 
         binding.mapView.invalidate()
+    }
+
+    private fun buildDrawInner(
+        presence: MemberPresence,
+        photo: Bitmap?,
+    ): (Canvas, Paint, Float, Float, Float) -> Unit {
+        return if (photo != null) {
+            { canvas, _, cx, cy, cr -> drawPhotoInner(canvas, photo, cx, cy, cr) }
+        } else {
+            val initial = presence.fullName.firstOrNull()?.uppercaseChar() ?: '?'
+            { canvas, paint, cx, cy, cr -> drawLetterInner(canvas, paint, cx, cy, cr, initial) }
+        }
+    }
+
+    private fun loadMemberPhoto(userId: Int, photoUrl: String) {
+        photoLoadingIds.add(userId)
+        Glide.with(this)
+            .asBitmap()
+            .load(photoUrl)
+            .into(object : CustomTarget<Bitmap>() {
+                override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
+                    photoLoadingIds.remove(userId)
+                    memberPhotoBitmaps[userId] = resource
+                    val presence = viewModel.visiblePresences.value[userId] ?: return
+                    val marker = memberMarkers[userId] ?: return
+                    val color = presence.fullName.toAvatarColor()
+                    marker.icon = BitmapDrawable(
+                        resources,
+                        createPinBitmap(color, presence.rotation) { canvas, _, cx, cy, cr ->
+                            drawPhotoInner(canvas, resource, cx, cy, cr)
+                        }
+                    )
+                    binding.mapView.invalidate()
+                }
+
+                override fun onLoadCleared(placeholder: Drawable?) {
+                    photoLoadingIds.remove(userId)
+                }
+            })
+    }
+
+    private fun drawPhotoInner(canvas: Canvas, photo: Bitmap, cx: Float, cy: Float, cr: Float) {
+        val diameter = (cr * 2).toInt().coerceAtLeast(1)
+        val scaled = if (photo.width != diameter || photo.height != diameter) {
+            Bitmap.createScaledBitmap(photo, diameter, diameter, true)
+        } else {
+            photo
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.BitmapShader(
+                scaled,
+                android.graphics.Shader.TileMode.CLAMP,
+                android.graphics.Shader.TileMode.CLAMP,
+            ).also { shader ->
+                val matrix = android.graphics.Matrix()
+                matrix.setTranslate(cx - cr, cy - cr)
+                shader.setLocalMatrix(matrix)
+            }
+        }
+        canvas.drawCircle(cx, cy, cr, paint)
     }
 
     private fun updateFavoriteMarkers(locations: List<FavoriteLocationEntity>) {

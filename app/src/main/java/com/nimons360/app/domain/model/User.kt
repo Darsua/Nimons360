@@ -4,5 +4,6 @@ data class User(
     val id: Int,
     val nim: String,
     val email: String,
-    val fullName: String
+    val fullName: String,
+    val profileImageUrl: String? = null,
 )

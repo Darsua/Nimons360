@@ -1,5 +1,13 @@
 package com.nimons360.app.util
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.drawable.BitmapDrawable
+import android.widget.ImageView
+import com.bumptech.glide.Glide
 import retrofit2.HttpException
 import java.io.IOException
 import kotlin.math.abs
@@ -15,8 +23,52 @@ private val AVATAR_COLORS = intArrayOf(
     0xFF3F6470.toInt(), // Slate Teal
 )
 
-/** deterministic avatar background colour derived from the string's hash. */
+/** Deterministic avatar background colour derived from the string's hash. */
 fun String.toAvatarColor(): Int = AVATAR_COLORS[abs(hashCode()) % AVATAR_COLORS.size]
+
+/**
+ * Creates a circular bitmap with the first initial of [name] centered on a color derived from the
+ * name's hash. Used as a placeholder/fallback wherever profile photos are shown.
+ */
+fun Context.makeAvatarDrawable(name: String, sizePx: Int): BitmapDrawable {
+    val safeSizePx = sizePx.coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(safeSizePx, safeSizePx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val half = safeSizePx / 2f
+
+    paint.color = name.toAvatarColor()
+    canvas.drawCircle(half, half, half, paint)
+
+    paint.color = Color.WHITE
+    paint.textSize = safeSizePx * 0.42f
+    paint.textAlign = Paint.Align.CENTER
+    val initial = name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+    val textY = half - (paint.descent() + paint.ascent()) / 2f
+    canvas.drawText(initial, half, textY, paint)
+
+    return BitmapDrawable(resources, bitmap)
+}
+
+/**
+ * Loads [photoUrl] into this [ImageView] as a circular image. Falls back to an initials avatar
+ * derived from [name] if the URL is null/blank or the load fails.
+ */
+fun ImageView.loadAvatar(name: String, photoUrl: String?) {
+    val sizePx = layoutParams?.width?.takeIf { it > 0 }
+        ?: (40 * resources.displayMetrics.density).toInt()
+    val fallback = context.makeAvatarDrawable(name, sizePx)
+    if (!photoUrl.isNullOrBlank()) {
+        Glide.with(context)
+            .load(photoUrl)
+            .circleCrop()
+            .placeholder(fallback)
+            .error(fallback)
+            .into(this)
+    } else {
+        setImageDrawable(fallback)
+    }
+}
 
 /**
  * Wraps a suspend API call in a Result, translating HTTP and network errors into

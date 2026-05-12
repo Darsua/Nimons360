@@ -1,10 +1,8 @@
 package com.nimons360.app.ui.home.adapter
 
-import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -12,7 +10,7 @@ import com.bumptech.glide.Glide
 import com.nimons360.app.R
 import com.nimons360.app.databinding.ItemDiscoverFamilyBinding
 import com.nimons360.app.domain.model.DiscoverFamily
-import com.nimons360.app.util.toAvatarColor
+import com.nimons360.app.util.loadAvatar
 
 class DiscoverFamiliesAdapter(
     private val onJoinClick: (DiscoverFamily) -> Unit
@@ -36,37 +34,24 @@ class DiscoverFamiliesAdapter(
             )
 
             val avatarViews = listOf(
-                binding.tvMemberAvatar1,
-                binding.tvMemberAvatar2,
-                binding.tvMemberAvatar3
+                binding.ivMemberAvatar1,
+                binding.ivMemberAvatar2,
+                binding.ivMemberAvatar3,
             )
-            val names = family.memberNames
-            val density = itemView.resources.displayMetrics.density
-            val strokeWidth = (1.5f * density).toInt().coerceAtLeast(1)
-            val white = ContextCompat.getColor(itemView.context, R.color.white)
-            avatarViews.forEachIndexed { index, tv ->
-                if (index < names.size) {
-                    tv.visibility = View.VISIBLE
-                    tv.text = names[index].firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-                    tv.background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(names[index].toAvatarColor())
-                        setStroke(strokeWidth, white)
-                    }
+            val avatars = family.memberAvatars
+            avatarViews.forEachIndexed { index, imageView ->
+                if (index < avatars.size) {
+                    imageView.visibility = View.VISIBLE
+                    imageView.loadAvatar(avatars[index].name, avatars[index].photoUrl)
                 } else {
-                    tv.visibility = View.GONE
+                    imageView.visibility = View.GONE
                 }
             }
 
-            val overflow = names.size - 3
+            val overflow = avatars.size - 3
             if (overflow > 0) {
                 binding.tvMemberOverflow.visibility = View.VISIBLE
                 binding.tvMemberOverflow.text = "+$overflow"
-                binding.tvMemberOverflow.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(ContextCompat.getColor(itemView.context, R.color.surface_container_high))
-                    setStroke(strokeWidth, white)
-                }
             } else {
                 binding.tvMemberOverflow.visibility = View.GONE
             }

@@ -14,3 +14,9 @@ sealed interface UpdateNameState {
     data object Success : UpdateNameState
     data class Error(val message: String) : UpdateNameState
 }
+
+sealed interface PhotoUploadState {
+    data object Idle : PhotoUploadState
+    data object Loading : PhotoUploadState
+    data class Error(val message: String) : PhotoUploadState
+}
