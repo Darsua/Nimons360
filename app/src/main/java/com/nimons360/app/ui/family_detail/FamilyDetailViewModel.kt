@@ -26,6 +26,9 @@ class FamilyDetailViewModel @Inject constructor(
 
     private val familyId: Int = checkNotNull(savedStateHandle["familyId"])
     private val familyNameFallback: String = savedStateHandle["familyName"] ?: "Family"
+    private val incomingFamilyCode: String? =
+        savedStateHandle.get<String>("familyCode")?.takeIf { it.isNotBlank() }
+    private val openedFromDeepLink: Boolean = incomingFamilyCode != null
 
     private val _uiState = MutableStateFlow(FamilyDetailUiState(familyNameFallback = familyNameFallback))
     val uiState: StateFlow<FamilyDetailUiState> = _uiState.asStateFlow()
@@ -65,24 +68,31 @@ class FamilyDetailViewModel @Inject constructor(
                         isSubmitting = false,
                         family = family,
                         currentUserId = currentUserId,
-                        errorMessage = null
+                        errorMessage = null,
+                        deepLinkFamilyCode = incomingFamilyCode?.takeIf { !family.isMember },
+                        openedFromDeepLink = openedFromDeepLink,
                     )
                 },
                 onFailure = { throwable ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         isSubmitting = false,
-                        errorMessage = throwable.message ?: "Failed to load family detail"
+                        errorMessage = mapFamilyDetailErrorMessage(throwable.message)
                     )
                 }
             )
         }
     }
 
-    fun joinFamily(code: String) {
+    fun joinFamily(code: String, showErrorAsSnackbar: Boolean = false) {
         val normalized = code.trim().uppercase()
         if (!SIX_LETTER_CODE.matches(normalized)) {
-            _uiState.value = _uiState.value.copy(joinCodeError = "Use exactly 6 letters (A-Z)")
+            val message = "Use exactly 6 letters (A-Z)"
+            if (showErrorAsSnackbar) {
+                _events.tryEmit(FamilyDetailEvent.ShowMessage(message))
+            } else {
+                _uiState.value = _uiState.value.copy(joinCodeError = message)
+            }
             return
         }
         if (_uiState.value.isSubmitting) return
@@ -96,16 +106,30 @@ class FamilyDetailViewModel @Inject constructor(
                         loadFamilyDetail()
                     } else {
                         _uiState.value = _uiState.value.copy(isSubmitting = false)
-                        _uiState.value = _uiState.value.copy(joinCodeError = "Unable to join this family")
+                        val message = "Unable to join this family"
+                        if (showErrorAsSnackbar) {
+                            _events.emit(FamilyDetailEvent.ShowMessage(message))
+                        } else {
+                            _uiState.value = _uiState.value.copy(joinCodeError = message)
+                        }
                     }
                 },
                 onFailure = { throwable ->
                     _uiState.value = _uiState.value.copy(isSubmitting = false)
-                    _uiState.value = _uiState.value.copy(
-                        joinCodeError = mapJoinCodeErrorMessage(throwable.message)
-                    )
+                    val message = mapJoinCodeErrorMessage(throwable.message)
+                    if (showErrorAsSnackbar) {
+                        _events.emit(FamilyDetailEvent.ShowMessage(message))
+                    } else {
+                        _uiState.value = _uiState.value.copy(joinCodeError = message)
+                    }
                 }
             )
+        }
+    }
+
+    fun consumeDeepLinkCode() {
+        if (_uiState.value.deepLinkFamilyCode != null) {
+            _uiState.value = _uiState.value.copy(deepLinkFamilyCode = null)
         }
     }
 
@@ -151,6 +175,17 @@ class FamilyDetailViewModel @Inject constructor(
             message.contains("not found", ignoreCase = true) -> "Family code not found. Check and try again."
             message.contains("invalid", ignoreCase = true) -> "Invalid family code. Please try again."
             else -> "Invalid family code. Please try again."
+        }
+    }
+
+    private fun mapFamilyDetailErrorMessage(rawMessage: String?): String {
+        val message = rawMessage.orEmpty()
+        return when {
+            message.contains("authorization", ignoreCase = true) -> "Please sign in to view this family."
+            message.contains("unauthorized", ignoreCase = true) -> "Please sign in to view this family."
+            message.contains("401") -> "Please sign in to view this family."
+            message.isBlank() -> "Failed to load family detail"
+            else -> message
         }
     }
 

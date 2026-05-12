@@ -138,6 +138,10 @@ class LoginFragment : Fragment() {
     }
 
     private fun navigateToHome() {
+        val handled = (activity as? com.nimons360.app.MainActivity)
+            ?.handlePendingDeepLinkAfterLogin() == true
+        if (handled) return
+
         findNavController().navigate(
             R.id.homeFragment,
             bundleOf(ARG_SHOW_SIGNED_IN_SNACKBAR to true),
