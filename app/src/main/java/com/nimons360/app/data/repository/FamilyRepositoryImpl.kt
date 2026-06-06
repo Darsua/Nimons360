@@ -13,6 +13,7 @@ import com.nimons360.app.domain.model.FamilyDetail
 import com.nimons360.app.domain.model.FamilyMember
 import com.nimons360.app.domain.model.MemberAvatar
 import com.nimons360.app.domain.model.MyFamily
+import com.nimons360.app.util.currentAvatarCacheVersion
 import com.nimons360.app.util.safeApiCall
 import com.nimons360.app.util.toVersionedAvatarUrl
 import javax.inject.Inject
@@ -26,7 +27,7 @@ class FamilyRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getMyFamilies(): Result<List<MyFamily>> = safeApiCall {
-        val avatarVersion = System.currentTimeMillis()
+        val avatarVersion = currentAvatarCacheVersion()
         api.getMyFamilies().data.map { it.toDomain(avatarVersion) }
     }
 
@@ -35,13 +36,13 @@ class FamilyRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getFamilyDetail(familyId: Int): Result<FamilyDetail> = safeApiCall {
-        api.getFamilyDetail(familyId).data.toDomain(System.currentTimeMillis())
+        api.getFamilyDetail(familyId).data.toDomain(currentAvatarCacheVersion())
     }
 
     override suspend fun createFamily(name: String, iconUrl: String): Result<FamilyDetail> = safeApiCall {
         api.createFamily(com.nimons360.app.data.remote.dto.CreateFamilyRequest(name, iconUrl))
             .data
-            .toDomain(System.currentTimeMillis())
+            .toDomain(currentAvatarCacheVersion())
     }
 
     override suspend fun joinFamily(familyId: Int, familyCode: String): Result<Boolean> = safeApiCall {

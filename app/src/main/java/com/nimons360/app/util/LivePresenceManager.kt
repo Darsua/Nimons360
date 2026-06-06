@@ -314,10 +314,11 @@ class LivePresenceManager @Inject constructor(
 
         val broadcasterName = payload.optString("fullName").ifBlank { payload.optString("name") }
         val userId = payload.optInt("userId", -1).takeIf { it > 0 }
-        val avatarVersion = root.optString("timestamp")
+        val avatarTimestampMs = root.optString("timestamp")
             .takeIf { it.isNotBlank() }
-            ?.let { runCatching { Instant.parse(it).epochSecond / 60 }.getOrNull() }
-            ?: now / 60_000
+            ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+            ?: now
+        val avatarVersion = currentAvatarCacheVersion(avatarTimestampMs)
 
         if (userId != null) {
             val presence = MemberPresence(

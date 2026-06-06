@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -66,8 +67,15 @@ class FamilyDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
 
-            val familyResult = familyRepository.getFamilyDetail(familyId)
-            val currentUser = userRepository.getMe().getOrNull()
+            val cachedCurrentUser = userRepository.currentUser.value
+            val familyDeferred = async { familyRepository.getFamilyDetail(familyId) }
+            val currentUserDeferred = if (cachedCurrentUser == null) {
+                async { userRepository.getMe().getOrNull() }
+            } else {
+                null
+            }
+            val familyResult = familyDeferred.await()
+            val currentUser = cachedCurrentUser ?: currentUserDeferred?.await()
 
             familyResult.fold(
                 onSuccess = { family ->

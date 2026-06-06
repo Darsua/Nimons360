@@ -35,4 +35,17 @@ class AvatarUrlsTest {
     fun `blank URL is treated as absent`() {
         assertNull("  ".toVersionedAvatarUrl(42))
     }
+
+    @Test
+    fun `avatar cache version stays stable within one minute`() {
+        assertEquals(currentAvatarCacheVersion(60_000), currentAvatarCacheVersion(119_999))
+    }
+
+    @Test
+    fun `avatar cache version changes at the next minute`() {
+        assertEquals(
+            currentAvatarCacheVersion(60_000) + 1,
+            currentAvatarCacheVersion(120_000),
+        )
+    }
 }

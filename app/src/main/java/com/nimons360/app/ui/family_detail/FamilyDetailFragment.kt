@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -1060,24 +1063,14 @@ class FamilyDetailFragment : Fragment() {
                         )
                     }
                 } else {
-                    Column(
+                    MemberList(
+                        members = family.members,
+                        currentUserId = currentUserId,
+                        onMemberClick = onMemberClick,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 152.dp)
-                            .verticalScroll(rememberScrollState())
-                            .padding(top = 2.dp, bottom = 6.dp)
-                    ) {
-                        family.members.forEachIndexed { index, member ->
-                            MemberRow(
-                                member = member,
-                                isCurrentUser = currentUserId != null && currentUserId == member.id,
-                                onClick = { onMemberClick(member) }
-                            )
-                            if (index < family.members.lastIndex) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                            }
-                        }
-                    }
+                    )
                 }
             } else {
                 Surface(
@@ -1101,24 +1094,14 @@ class FamilyDetailFragment : Fragment() {
                                 style = MaterialTheme.typography.bodySmall
                             )
                         } else {
-                            Column(
+                            MemberList(
+                                members = family.members,
+                                currentUserId = currentUserId,
+                                onMemberClick = onMemberClick,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(max = 152.dp)
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(top = 2.dp, bottom = 6.dp)
-                            ) {
-                                family.members.forEachIndexed { index, member ->
-                                    MemberRow(
-                                        member = member,
-                                        isCurrentUser = currentUserId != null && currentUserId == member.id,
-                                        onClick = { onMemberClick(member) }
-                                    )
-                                    if (index < family.members.lastIndex) {
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                    }
-                                }
-                            }
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -1129,6 +1112,35 @@ class FamilyDetailFragment : Fragment() {
                         )
                     }
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun MemberList(
+        members: List<FamilyMember>,
+        currentUserId: Int?,
+        onMemberClick: (FamilyMember) -> Unit,
+        modifier: Modifier = Modifier,
+    ) {
+        LazyColumn(
+            modifier = modifier,
+            contentPadding = PaddingValues(top = 2.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            itemsIndexed(
+                items = members,
+                key = { index, member ->
+                    member.id?.let { "member-id-$it" }
+                        ?: member.email.takeIf { it.isNotBlank() }?.let { "member-email-$it" }
+                        ?: "member-index-$index"
+                },
+            ) { _, member ->
+                MemberRow(
+                    member = member,
+                    isCurrentUser = currentUserId != null && currentUserId == member.id,
+                    onClick = { onMemberClick(member) },
+                )
             }
         }
     }
