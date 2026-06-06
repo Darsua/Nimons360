@@ -51,6 +51,7 @@ class ProfileFragment : Fragment() {
     private val viewModel: ProfileViewModel by viewModels()
 
     private var isLocationSwitchProgrammatic = false
+    private var isNotificationSwitchProgrammatic = false
     private var cameraImageUri: Uri? = null
 
     // Gallery picker
@@ -138,6 +139,10 @@ class ProfileFragment : Fragment() {
             if (!isLocationSwitchProgrammatic) viewModel.setLocationSharingEnabled(isChecked)
         }
 
+        binding.switchNotifications.setOnCheckedChangeListener { _, isChecked ->
+            if (!isNotificationSwitchProgrammatic) viewModel.setNotificationsEnabled(isChecked)
+        }
+
         binding.tvSignOut.setOnClickListener {
             val dialogView = layoutInflater.inflate(R.layout.dialog_sign_out_confirm, null)
             val dialog = MaterialAlertDialogBuilder(requireContext())
@@ -202,6 +207,13 @@ class ProfileFragment : Fragment() {
                     }
                 }
                 launch {
+                    viewModel.isNotificationsEnabled.collect { enabled ->
+                        isNotificationSwitchProgrammatic = true
+                        binding.switchNotifications.isChecked = enabled
+                        isNotificationSwitchProgrammatic = false
+                    }
+                }
+                launch {
                     viewModel.signedOut.collect { navigateToLogin() }
                 }
             }
@@ -253,7 +265,6 @@ class ProfileFragment : Fragment() {
                 setCompressionQuality(85)
                 setCompressionFormat(Bitmap.CompressFormat.JPEG)
                 setToolbarColor(primary)
-                setStatusBarColor(primary)
                 setToolbarWidgetColor(android.graphics.Color.WHITE)
                 setActiveControlsWidgetColor(ContextCompat.getColor(requireContext(), R.color.secondary_container))
                 setToolbarTitle(getString(R.string.edit_profile))

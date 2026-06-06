@@ -110,12 +110,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormatSymbols
 import java.util.Locale
+import kotlin.OptIn
 
 @AndroidEntryPoint
 class FamilyDetailFragment : Fragment() {
 
     private val viewModel: FamilyDetailViewModel by viewModels()
 
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -141,6 +143,9 @@ class FamilyDetailFragment : Fragment() {
             val coroutineScope = rememberCoroutineScope()
 
             var showShareSheet by rememberSaveable { mutableStateOf(false) }
+            var showSendNotificationSheet by rememberSaveable { mutableStateOf(false) }
+            var selectedMemberIdForGreeting by rememberSaveable { mutableStateOf<Int?>(null) }
+            var notificationMessage by rememberSaveable { mutableStateOf("") }
 
             val showMainContent = !uiState.isLoading && uiState.family != null
             val contentAlpha by animateFloatAsState(
@@ -313,12 +318,45 @@ class FamilyDetailFragment : Fragment() {
 
                                         MembersSection(
                                             family = family,
-                                            currentUserId = uiState.currentUserId
+                                            currentUserId = uiState.currentUserId,
+                                            onMemberClick = { member ->
+                                                if (member.id != uiState.currentUserId) {
+                                                    selectedMemberIdForGreeting = member.id
+                                                    showSendNotificationSheet = true
+                                                }
+                                            }
                                         )
 
                                         Spacer(modifier = Modifier.height(16.dp))
 
                                         if (family.isMember) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    selectedMemberIdForGreeting = null
+                                                    showSendNotificationSheet = true
+                                                },
+                                                enabled = !uiState.isSubmitting,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(52.dp),
+                                                shape = RoundedCornerShape(16.dp)
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(id = R.drawable.ic_notifications),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = "Broadcast Message",
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.weight(1f, fill = false),
+                                                    maxLines = 1,
+                                                )
+                                            }
+
+                                            Spacer(modifier = Modifier.height(10.dp))
+
                                             Button(
                                                 onClick = {
                                                     if (uiState.isLive) {
@@ -567,6 +605,30 @@ class FamilyDetailFragment : Fragment() {
                         }
 
                         val family = uiState.family
+                        if (showSendNotificationSheet && family != null) {
+                            SendNotificationBottomSheet(
+                                isBroadcast = selectedMemberIdForGreeting == null,
+                                onDismiss = {
+                                    showSendNotificationSheet = false
+                                    selectedMemberIdForGreeting = null
+                                    notificationMessage = ""
+                                },
+                                message = notificationMessage,
+                                onMessageChange = { notificationMessage = it },
+                                onSend = {
+                                    val msg = notificationMessage.takeIf { it.isNotBlank() } ?: getDefaultGreeting()
+                                    if (selectedMemberIdForGreeting != null) {
+                                        viewModel.sendGreeting(selectedMemberIdForGreeting!!, msg)
+                                    } else {
+                                        viewModel.sendBroadcastMessage(msg)
+                                    }
+                                    showSendNotificationSheet = false
+                                    selectedMemberIdForGreeting = null
+                                    notificationMessage = ""
+                                }
+                            )
+                        }
+
                         if (showShareSheet && family != null && !family.familyCode.isNullOrBlank()) {
                             val context = LocalContext.current
                             val deepLink = "nimons360://family/${family.id}?code=${family.familyCode}"
@@ -654,6 +716,84 @@ class FamilyDetailFragment : Fragment() {
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+
+    private fun getDefaultGreeting(): String {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        return when (hour) {
+            in 0..11 -> "Good Morning!"
+            in 12..17 -> "Good Afternoon!"
+            else -> "Good Night!"
+        }
+    }
+
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    @Composable
+    private fun SendNotificationBottomSheet(
+        isBroadcast: Boolean,
+        onDismiss: () -> Unit,
+        message: String,
+        onMessageChange: (String) -> Unit,
+        onSend: () -> Unit
+    ) {
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 36.dp)
+            ) {
+                Text(
+                    text = if (isBroadcast) "Broadcast Message" else "Send Greeting",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+                    val quickGreeting = when (hour) {
+                        in 0..11 -> "Good Morning!"
+                        in 12..17 -> "Good Afternoon!"
+                        else -> "Good Night!"
+                    }
+                    Button(
+                        onClick = {
+                            onMessageChange(quickGreeting)
+                            onSend()
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
+                    ) {
+                        Text("Quick: $quickGreeting")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = message,
+                    onValueChange = onMessageChange,
+                    placeholder = { Text("Custom message...") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Button(
+                    onClick = onSend,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = message.isNotBlank()
+                ) {
+                    Text("Send")
                 }
             }
         }
@@ -876,7 +1016,8 @@ class FamilyDetailFragment : Fragment() {
     @Composable
     private fun MembersSection(
         family: FamilyDetail,
-        currentUserId: Int?
+        currentUserId: Int?,
+        onMemberClick: (FamilyMember) -> Unit
     ) {
         Column {
             Row(
@@ -929,7 +1070,8 @@ class FamilyDetailFragment : Fragment() {
                         family.members.forEachIndexed { index, member ->
                             MemberRow(
                                 member = member,
-                                isCurrentUser = currentUserId != null && currentUserId == member.id
+                                isCurrentUser = currentUserId != null && currentUserId == member.id,
+                                onClick = { onMemberClick(member) }
                             )
                             if (index < family.members.lastIndex) {
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -967,7 +1109,11 @@ class FamilyDetailFragment : Fragment() {
                                     .padding(top = 2.dp, bottom = 6.dp)
                             ) {
                                 family.members.forEachIndexed { index, member ->
-                                    MemberRow(member = member, isCurrentUser = false)
+                                    MemberRow(
+                                        member = member,
+                                        isCurrentUser = currentUserId != null && currentUserId == member.id,
+                                        onClick = { onMemberClick(member) }
+                                    )
                                     if (index < family.members.lastIndex) {
                                         Spacer(modifier = Modifier.height(8.dp))
                                     }
@@ -988,11 +1134,16 @@ class FamilyDetailFragment : Fragment() {
     }
 
     @Composable
-    private fun MemberRow(member: FamilyMember, isCurrentUser: Boolean) {
+    private fun MemberRow(
+        member: FamilyMember,
+        isCurrentUser: Boolean,
+        onClick: () -> Unit = {}
+    ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            shadowElevation = 1.dp
+            shadowElevation = 1.dp,
+            modifier = Modifier.clickable { onClick() }
         ) {
             Row(
                 modifier = Modifier
