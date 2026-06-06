@@ -31,8 +31,7 @@ class FamilyRepositoryImpl @Inject constructor(
     }
 
     override suspend fun discoverFamilies(): Result<List<DiscoverFamily>> = safeApiCall {
-        val avatarVersion = System.currentTimeMillis()
-        api.discoverFamilies().data.map { it.toDomain(avatarVersion) }
+        api.discoverFamilies().data.map { it.toDomain() }
     }
 
     override suspend fun getFamilyDetail(familyId: Int): Result<FamilyDetail> = safeApiCall {
@@ -69,7 +68,7 @@ class FamilyRepositoryImpl @Inject constructor(
         },
     )
 
-    private fun DiscoverFamilyDto.toDomain(avatarVersion: Long) = DiscoverFamily(
+    private fun DiscoverFamilyDto.toDomain() = DiscoverFamily(
         id = id,
         name = name,
         iconUrl = iconUrl,
@@ -79,7 +78,7 @@ class FamilyRepositoryImpl @Inject constructor(
                 it.id,
                 it.email,
                 it.fullName,
-                it.profileImageUrl.toVersionedAvatarUrl(avatarVersion),
+                photoUrl = null,
             )
         },
     )
