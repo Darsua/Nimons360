@@ -155,7 +155,7 @@
     <string name="profile_camera_permission_rationale">Camera access is needed to take your profile photo</string>
     <string name="map_gallery_permission_rationale">Gallery permission is needed to pick photos</string>
     <string name="profile_location_sharing">Share My Location</string>
-    <string name="profile_location_sharing_desc">Others can see your position on the map</string>
+    <string name="profile_location_sharing_desc">Share location in your families</string>
     <string name="app_version">Version %1$s</string>
     <string name="profile_shared_element">profile_shared_element</string>
     <string name="edit_name">Edit Name</string>
@@ -166,6 +166,10 @@
     <string name="tap_again_to_exit">Tap again to exit</string>
     <string name="name_required">Name cannot be empty</string>
     <string name="sign_out_confirm_message">Are you sure you want to sign out?</string>
+
+    <!-- Notifications -->
+    <string name="notifications">Notifications</string>
+    <string name="notifications_desc">Receive alerts for family updates</string>
 
     <!-- Livestream -->
     <string name="viewer_title">Live Viewer</string>

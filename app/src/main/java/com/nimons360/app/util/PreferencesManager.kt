@@ -20,13 +20,22 @@ class PreferencesManager @Inject constructor(
 ) {
     companion object {
         private val LOCATION_SHARING_ENABLED = booleanPreferencesKey("location_sharing_enabled")
+        private val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
     }
 
     val isLocationSharingEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[LOCATION_SHARING_ENABLED] ?: true
     }
 
+    val isNotificationsEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[NOTIFICATIONS_ENABLED] ?: true
+    }
+
     suspend fun setLocationSharingEnabled(enabled: Boolean) {
         context.dataStore.edit { it[LOCATION_SHARING_ENABLED] = enabled }
+    }
+
+    suspend fun setNotificationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[NOTIFICATIONS_ENABLED] = enabled }
     }
 }
