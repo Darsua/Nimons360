@@ -24,7 +24,7 @@ paths:
                   type: string
                   example: 13523000
       responses:
-        '200':
+        "200":
           description: Successful login
           content:
             application/json:
@@ -32,7 +32,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/AuthResponse'
+                    $ref: "#/components/schemas/AuthResponse"
 
   /api/me:
     get:
@@ -41,7 +41,7 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '200':
+        "200":
           description: User profile
           content:
             application/json:
@@ -49,7 +49,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/User'
+                    $ref: "#/components/schemas/User"
     patch:
       summary: Update User Profile
       description: Update the full name of the currently logged in user
@@ -65,7 +65,7 @@ paths:
                 fullName:
                   type: string
       responses:
-        '200':
+        "200":
           description: User profile successfully updated
           content:
             application/json:
@@ -73,7 +73,35 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/User'
+                    $ref: "#/components/schemas/User"
+
+  /api/me/photo:
+    post:
+      summary: Upload Profile Photo
+      description: Upload or replace the profile photo for the logged-in user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photo:
+                  type: string
+                  format: binary
+                  description: PNG or JPEG image file (Max 500 KB)
+      responses:
+        "200":
+          description: Profile photo uploaded successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/User"
 
   /api/families:
     get:
@@ -82,7 +110,7 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '200':
+        "200":
           description: List of all families
           content:
             application/json:
@@ -92,7 +120,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Family'
+                      $ref: "#/components/schemas/Family"
     post:
       summary: Create a New Family
       description: Create a new family with a name and selected icon URL
@@ -110,7 +138,7 @@ paths:
                 iconUrl:
                   type: string
       responses:
-        '200':
+        "200":
           description: New family created
           content:
             application/json:
@@ -118,7 +146,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/FamilyDetail'
+                    $ref: "#/components/schemas/FamilyDetail"
 
   /api/me/families:
     get:
@@ -127,7 +155,7 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '200':
+        "200":
           description: List of joined families
           content:
             application/json:
@@ -137,7 +165,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/MyFamily'
+                      $ref: "#/components/schemas/MyFamily"
 
   /api/families/discover:
     get:
@@ -146,7 +174,7 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '200':
+        "200":
           description: List of random families
           content:
             application/json:
@@ -156,7 +184,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/DiscoverFamily'
+                      $ref: "#/components/schemas/DiscoverFamily"
 
   /api/families/{familyId}:
     get:
@@ -171,7 +199,7 @@ paths:
           schema:
             type: integer
       responses:
-        '200':
+        "200":
           description: Family details
           content:
             application/json:
@@ -179,7 +207,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/FamilyDetail'
+                    $ref: "#/components/schemas/FamilyDetail"
 
   /api/families/join:
     post:
@@ -199,7 +227,7 @@ paths:
                 familyCode:
                   type: string
       responses:
-        '200':
+        "200":
           description: Successfully joined
           content:
             application/json:
@@ -228,7 +256,7 @@ paths:
                 familyId:
                   type: integer
       responses:
-        '200':
+        "200":
           description: Successfully left
           content:
             application/json:
@@ -239,6 +267,119 @@ paths:
                     type: object
                     properties:
                       left:
+                        type: boolean
+
+  /api/notifications/subscribe:
+    post:
+      summary: Subscribe Device Token
+      description: Register FCM token for the current user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fcmToken:
+                  type: string
+      responses:
+        "200":
+          description: Subscribed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      subscribed:
+                        type: boolean
+
+  /api/notifications/unsubscribe:
+    post:
+      summary: Unsubscribe Device Token
+      description: Remove FCM token for the current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Unsubscribed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      unsubscribed:
+                        type: boolean
+
+  /api/notifications/send:
+    post:
+      summary: Send Family Notification (Broadcast)
+      description: Send push notification to all family members
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                familyId:
+                  type: integer
+                message:
+                  type: string
+      responses:
+        "200":
+          description: Notification sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      sent:
+                        type: boolean
+
+  /api/notifications/greeting:
+    post:
+      summary: Send Greeting to Family Member
+      description: Send push notification greeting to a specific family member
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                familyId:
+                  type: integer
+                targetUserId:
+                  type: integer
+                message:
+                  type: string
+      responses:
+        "200":
+          description: Greeting delivered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      delivered:
                         type: boolean
 
 components:
@@ -258,7 +399,7 @@ components:
           type: string
           format: date-time
         user:
-          $ref: '#/components/schemas/User'
+          $ref: "#/components/schemas/User"
 
     User:
       type: object
@@ -270,6 +411,8 @@ components:
         email:
           type: string
         fullName:
+          type: string
+        profileImageUrl:
           type: string
         createdAt:
           type: string
@@ -297,6 +440,8 @@ components:
           type: string
         email:
           type: string
+        profileImageUrl:
+          type: string
         joinedAt:
           type: string
           format: date-time
@@ -321,7 +466,7 @@ components:
         members:
           type: array
           items:
-            $ref: '#/components/schemas/FamilyMember'
+            $ref: "#/components/schemas/FamilyMember"
 
     DiscoverFamilyMember:
       type: object
@@ -329,6 +474,8 @@ components:
         fullName:
           type: string
         email:
+          type: string
+        profileImageUrl:
           type: string
 
     DiscoverFamily:
@@ -346,7 +493,7 @@ components:
         members:
           type: array
           items:
-            $ref: '#/components/schemas/DiscoverFamilyMember'
+            $ref: "#/components/schemas/DiscoverFamilyMember"
 
     FamilyDetail:
       type: object
@@ -370,4 +517,4 @@ components:
         members:
           type: array
           items:
-            $ref: '#/components/schemas/FamilyMember'
+            $ref: "#/components/schemas/FamilyMember"
