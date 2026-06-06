@@ -67,11 +67,13 @@ class MapFragment : Fragment() {
     private val memberMarkers = mutableMapOf<Int, Marker>()
     private val favoriteMarkers = mutableMapOf<Int, Marker>()
     private val memberPhotoBitmaps = mutableMapOf<Int, Bitmap>()
-    private val photoLoadingIds = mutableSetOf<Int>()
+    private val memberPhotoUrls = mutableMapOf<Int, String>()
+    private val memberPhotoLoadingUrls = mutableMapOf<Int, String>()
     private var currentUserMarker: Marker? = null
     private var selfPresenceSnapshot: MemberPresence? = null
     private var selfPhotoBitmap: Bitmap? = null
-    private var selfPhotoLoading = false
+    private var selfPhotoUrl: String? = null
+    private var selfPhotoLoadingUrl: String? = null
     private var hasAutocentered = false
     private var lastArrowHeading = Float.NaN
 
@@ -365,7 +367,16 @@ class MapFragment : Fragment() {
                     viewModel.selfPresence.collect { presence ->
                         selfPresenceSnapshot = presence
                         val photoUrl = presence?.profileImageUrl
-                        if (!photoUrl.isNullOrBlank() && selfPhotoBitmap == null && !selfPhotoLoading) {
+                        if (photoUrl != selfPhotoUrl) {
+                            selfPhotoUrl = photoUrl
+                            selfPhotoBitmap = null
+                            refreshSelfMarkerIcon()
+                        }
+                        if (
+                            !photoUrl.isNullOrBlank() &&
+                            selfPhotoBitmap == null &&
+                            selfPhotoLoadingUrl != photoUrl
+                        ) {
                             loadSelfPhoto(photoUrl)
                         }
                     }
@@ -430,18 +441,19 @@ class MapFragment : Fragment() {
     }
 
     private fun loadSelfPhoto(photoUrl: String) {
-        selfPhotoLoading = true
+        selfPhotoLoadingUrl = photoUrl
         Glide.with(this)
             .asBitmap()
             .load(photoUrl)
             .into(object : CustomTarget<Bitmap>() {
                 override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
-                    selfPhotoLoading = false
+                    if (selfPhotoLoadingUrl == photoUrl) selfPhotoLoadingUrl = null
+                    if (selfPhotoUrl != photoUrl) return
                     selfPhotoBitmap = resource
                     refreshSelfMarkerIcon()
                 }
                 override fun onLoadCleared(placeholder: Drawable?) {
-                    selfPhotoLoading = false
+                    if (selfPhotoLoadingUrl == photoUrl) selfPhotoLoadingUrl = null
                 }
             })
     }
@@ -451,10 +463,21 @@ class MapFragment : Fragment() {
         staleIds.forEach { id ->
             binding.mapView.overlays.remove(memberMarkers.remove(id))
             memberPhotoBitmaps.remove(id)
-            photoLoadingIds.remove(id)
+            memberPhotoUrls.remove(id)
+            memberPhotoLoadingUrls.remove(id)
         }
 
         presences.forEach { (userId, presence) ->
+            val latestPhotoUrl = presence.profileImageUrl
+            if (memberPhotoUrls[userId] != latestPhotoUrl) {
+                memberPhotoBitmaps.remove(userId)
+                if (latestPhotoUrl.isNullOrBlank()) {
+                    memberPhotoUrls.remove(userId)
+                } else {
+                    memberPhotoUrls[userId] = latestPhotoUrl
+                }
+            }
+
             val color = presence.fullName.toAvatarColor()
             val photo = memberPhotoBitmaps[userId]
             val drawInner = buildDrawInner(presence, photo)
@@ -480,7 +503,7 @@ class MapFragment : Fragment() {
 
             if (!presence.profileImageUrl.isNullOrBlank()
                 && photo == null
-                && !photoLoadingIds.contains(userId)
+                && memberPhotoLoadingUrls[userId] != presence.profileImageUrl
             ) {
                 loadMemberPhoto(userId, presence.profileImageUrl)
             }
@@ -502,13 +525,16 @@ class MapFragment : Fragment() {
     }
 
     private fun loadMemberPhoto(userId: Int, photoUrl: String) {
-        photoLoadingIds.add(userId)
+        memberPhotoLoadingUrls[userId] = photoUrl
         Glide.with(this)
             .asBitmap()
             .load(photoUrl)
             .into(object : CustomTarget<Bitmap>() {
                 override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
-                    photoLoadingIds.remove(userId)
+                    if (memberPhotoLoadingUrls[userId] == photoUrl) {
+                        memberPhotoLoadingUrls.remove(userId)
+                    }
+                    if (memberPhotoUrls[userId] != photoUrl) return
                     memberPhotoBitmaps[userId] = resource
                     val presence = viewModel.visiblePresences.value[userId] ?: return
                     val marker = memberMarkers[userId] ?: return
@@ -523,7 +549,9 @@ class MapFragment : Fragment() {
                 }
 
                 override fun onLoadCleared(placeholder: Drawable?) {
-                    photoLoadingIds.remove(userId)
+                    if (memberPhotoLoadingUrls[userId] == photoUrl) {
+                        memberPhotoLoadingUrls.remove(userId)
+                    }
                 }
             })
     }

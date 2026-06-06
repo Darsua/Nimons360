@@ -24,8 +24,7 @@ class HomeViewModel @Inject constructor(
     private val livePresenceManager: LivePresenceManager,
 ) : ViewModel() {
 
-    private val _currentUser = MutableStateFlow<User?>(null)
-    val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
+    val currentUser: StateFlow<User?> = userRepository.currentUser
 
     private val _homeUiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val homeUiState: StateFlow<HomeUiState> = _homeUiState.asStateFlow()
@@ -36,6 +35,7 @@ class HomeViewModel @Inject constructor(
 
     init {
         observeLiveBadges()
+        observeCurrentUser()
         livePresenceManager.start()
         loadData()
     }
@@ -50,7 +50,7 @@ class HomeViewModel @Inject constructor(
             val myFamiliesDeferred = async { familyRepository.getMyFamilies() }
             val discoverDeferred = async { familyRepository.discoverFamilies() }
 
-            userDeferred.await().onSuccess { _currentUser.value = it }
+            userDeferred.await()
 
             val myFamilies = myFamiliesDeferred.await().getOrElse { e ->
                 _homeUiState.value = HomeUiState.Error(e.message ?: "Failed to load families")
@@ -80,6 +80,37 @@ class HomeViewModel @Inject constructor(
                     _homeUiState.value = HomeUiState.Success(
                         myFamilies = applyLiveState(cachedMyFamilies),
                         discoverFamilies = cachedDiscoverFamilies,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun observeCurrentUser() {
+        viewModelScope.launch {
+            userRepository.currentUser.collect { user ->
+                user ?: return@collect
+                cachedMyFamilies = cachedMyFamilies.map { family ->
+                    family.copy(
+                        memberAvatars = family.memberAvatars.map { avatar ->
+                            if (avatar.id == user.id || avatar.email == user.email) {
+                                avatar.copy(
+                                    id = user.id,
+                                    email = user.email,
+                                    name = user.fullName,
+                                    photoUrl = user.profileImageUrl,
+                                )
+                            } else {
+                                avatar
+                            }
+                        }
+                    )
+                }
+
+                val currentState = _homeUiState.value
+                if (currentState is HomeUiState.Success) {
+                    _homeUiState.value = currentState.copy(
+                        myFamilies = applyLiveState(cachedMyFamilies)
                     )
                 }
             }

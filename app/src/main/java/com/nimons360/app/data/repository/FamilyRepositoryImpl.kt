@@ -13,12 +13,9 @@ import com.nimons360.app.domain.model.FamilyDetail
 import com.nimons360.app.domain.model.FamilyMember
 import com.nimons360.app.domain.model.MemberAvatar
 import com.nimons360.app.domain.model.MyFamily
-import com.nimons360.app.util.Constants
 import com.nimons360.app.util.safeApiCall
+import com.nimons360.app.util.toVersionedAvatarUrl
 import javax.inject.Inject
-
-private fun String?.toAbsoluteImageUrl(): String? =
-    this?.let { if (it.startsWith("/")) "${Constants.BASE_URL.trimEnd('/')}$it" else it }
 
 class FamilyRepositoryImpl @Inject constructor(
     private val api: Nimons360Api
@@ -29,19 +26,23 @@ class FamilyRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getMyFamilies(): Result<List<MyFamily>> = safeApiCall {
-        api.getMyFamilies().data.map { it.toDomain() }
+        val avatarVersion = System.currentTimeMillis()
+        api.getMyFamilies().data.map { it.toDomain(avatarVersion) }
     }
 
     override suspend fun discoverFamilies(): Result<List<DiscoverFamily>> = safeApiCall {
-        api.discoverFamilies().data.map { it.toDomain() }
+        val avatarVersion = System.currentTimeMillis()
+        api.discoverFamilies().data.map { it.toDomain(avatarVersion) }
     }
 
     override suspend fun getFamilyDetail(familyId: Int): Result<FamilyDetail> = safeApiCall {
-        api.getFamilyDetail(familyId).data.toDomain()
+        api.getFamilyDetail(familyId).data.toDomain(System.currentTimeMillis())
     }
 
     override suspend fun createFamily(name: String, iconUrl: String): Result<FamilyDetail> = safeApiCall {
-        api.createFamily(com.nimons360.app.data.remote.dto.CreateFamilyRequest(name, iconUrl)).data.toDomain()
+        api.createFamily(com.nimons360.app.data.remote.dto.CreateFamilyRequest(name, iconUrl))
+            .data
+            .toDomain(System.currentTimeMillis())
     }
 
     override suspend fun joinFamily(familyId: Int, familyCode: String): Result<Boolean> = safeApiCall {
@@ -52,24 +53,38 @@ class FamilyRepositoryImpl @Inject constructor(
         api.leaveFamily(LeaveFamilyRequest(familyId)).data.left
     }
 
-    private fun MyFamilyDto.toDomain() = MyFamily(
+    private fun MyFamilyDto.toDomain(avatarVersion: Long) = MyFamily(
         id = id,
         name = name,
         iconUrl = iconUrl,
         familyCode = familyCode,
         memberCount = members.size,
-        memberAvatars = members.map { MemberAvatar(it.fullName, it.profileImageUrl.toAbsoluteImageUrl()) },
+        memberAvatars = members.map {
+            MemberAvatar(
+                it.id,
+                it.email,
+                it.fullName,
+                it.profileImageUrl.toVersionedAvatarUrl(avatarVersion),
+            )
+        },
     )
 
-    private fun DiscoverFamilyDto.toDomain() = DiscoverFamily(
+    private fun DiscoverFamilyDto.toDomain(avatarVersion: Long) = DiscoverFamily(
         id = id,
         name = name,
         iconUrl = iconUrl,
         memberCount = members.size,
-        memberAvatars = members.map { MemberAvatar(it.fullName, it.profileImageUrl.toAbsoluteImageUrl()) },
+        memberAvatars = members.map {
+            MemberAvatar(
+                it.id,
+                it.email,
+                it.fullName,
+                it.profileImageUrl.toVersionedAvatarUrl(avatarVersion),
+            )
+        },
     )
 
-    private fun FamilyDetailDto.toDomain() = FamilyDetail(
+    private fun FamilyDetailDto.toDomain(avatarVersion: Long) = FamilyDetail(
         id = id,
         name = name,
         iconUrl = iconUrl,
@@ -82,7 +97,7 @@ class FamilyRepositoryImpl @Inject constructor(
                 fullName = it.fullName,
                 email = it.email,
                 joinedAt = it.joinedAt,
-                profileImageUrl = it.profileImageUrl.toAbsoluteImageUrl(),
+                profileImageUrl = it.profileImageUrl.toVersionedAvatarUrl(avatarVersion),
             )
         },
     )

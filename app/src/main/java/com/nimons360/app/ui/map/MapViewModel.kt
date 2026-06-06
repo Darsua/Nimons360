@@ -58,7 +58,7 @@ class MapViewModel @Inject constructor(
     val isLocationSharingEnabled: StateFlow<Boolean> = preferencesManager.isLocationSharingEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
-    private val _currentUser = MutableStateFlow<User?>(null)
+    private val _currentUser = userRepository.currentUser
 
     val selfPresence: StateFlow<MemberPresence?> = combine(
         _currentUser,
@@ -145,7 +145,7 @@ class MapViewModel @Inject constructor(
 
     private fun loadCurrentUser() {
         viewModelScope.launch {
-            userRepository.getMe().onSuccess { _currentUser.value = it }
+            userRepository.getMe()
         }
     }
 

@@ -3,8 +3,10 @@ package com.nimons360.app.ui.livestream.broadcast
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nimons360.app.data.repository.FamilyRepository
 import com.nimons360.app.data.repository.LivestreamRepository
 import com.nimons360.app.data.repository.LivestreamRole
+import com.nimons360.app.domain.model.FamilyMember
 import com.nimons360.app.ui.livestream.interaction.LivestreamChatItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +18,7 @@ import javax.inject.Inject
 @HiltViewModel
 class BroadcastViewModel @Inject constructor(
     private val livestreamRepository: LivestreamRepository,
+    private val familyRepository: FamilyRepository,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -23,7 +26,26 @@ class BroadcastViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(BroadcastUiState(familyId = familyId))
     val uiState: StateFlow<BroadcastUiState> = _uiState.asStateFlow()
+    private val _familyMembers = MutableStateFlow<List<FamilyMember>>(emptyList())
+    val familyMembers: StateFlow<List<FamilyMember>> = _familyMembers.asStateFlow()
     private val chatHistory = ArrayDeque<LivestreamChatItem>()
+
+    init {
+        viewModelScope.launch {
+            familyRepository.getFamilyDetail(familyId).onSuccess {
+                _familyMembers.value = it.members
+            }
+        }
+    }
+
+    fun profileImageUrlFor(identity: String, displayName: String): String? {
+        val normalizedIdentity = identity.trim()
+        return _familyMembers.value.firstOrNull { member ->
+            member.id?.toString() == normalizedIdentity ||
+                member.email.equals(normalizedIdentity, ignoreCase = true) ||
+                member.fullName.equals(displayName, ignoreCase = true)
+        }?.profileImageUrl
+    }
 
     fun startBroadcast() {
         viewModelScope.launch {

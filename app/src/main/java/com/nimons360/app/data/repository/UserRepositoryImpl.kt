@@ -8,9 +8,12 @@ import com.nimons360.app.data.remote.api.Nimons360Api
 import com.nimons360.app.data.remote.dto.UpdateNameRequest
 import com.nimons360.app.data.remote.dto.UserResponse
 import com.nimons360.app.domain.model.User
-import com.nimons360.app.util.Constants
 import com.nimons360.app.util.safeApiCall
+import com.nimons360.app.util.toVersionedAvatarUrl
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaType
@@ -26,13 +29,16 @@ class UserRepositoryImpl @Inject constructor(
     private val api: Nimons360Api,
 ) : UserRepository {
 
+    private val _currentUser = MutableStateFlow<User?>(null)
+    override val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
+
     override suspend fun getMe(): Result<User> = safeApiCall {
         api.getMe().data.toDomain()
-    }
+    }.alsoCurrentUser()
 
     override suspend fun updateName(fullName: String): Result<User> = safeApiCall {
         api.updateMe(UpdateNameRequest(fullName)).data.toDomain()
-    }
+    }.alsoCurrentUser()
 
     override suspend fun uploadPhoto(uri: Uri): Result<User> = safeApiCall {
         val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
@@ -54,17 +60,23 @@ class UserRepositoryImpl @Inject constructor(
         }
         val requestBody = bytes.toRequestBody("image/jpeg".toMediaType())
         val part = MultipartBody.Part.createFormData("photo", "photo.jpg", requestBody)
-        api.uploadPhoto(part).data.toDomain()
+        api.uploadPhoto(part).data.toDomain(cacheVersion = System.currentTimeMillis())
+    }.alsoCurrentUser()
+
+    override fun clearCurrentUser() {
+        _currentUser.value = null
+    }
+
+    private fun Result<User>.alsoCurrentUser(): Result<User> = onSuccess {
+        _currentUser.value = it
     }
 }
 
-private fun String?.toAbsoluteImageUrl(): String? =
-    this?.let { if (it.startsWith("/")) "${Constants.BASE_URL.trimEnd('/')}$it" else it }
-
-private fun UserResponse.toDomain() = User(
+private fun UserResponse.toDomain(cacheVersion: Any? = updatedAt) = User(
     id = id,
     nim = nim,
     email = email,
     fullName = fullName,
-    profileImageUrl = profileImageUrl.toAbsoluteImageUrl(),
+    profileImageUrl = profileImageUrl.toVersionedAvatarUrl(cacheVersion),
+    updatedAt = updatedAt,
 )

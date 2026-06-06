@@ -97,6 +97,7 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun signOut() {
+        userRepository.clearCurrentUser()
         tokenManager.clearToken()
         _signedOut.tryEmit(Unit)
     }

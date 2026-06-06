@@ -1,6 +1,8 @@
 package com.nimons360.app.domain.model
 
 data class MemberAvatar(
+    val id: Int?,
+    val email: String?,
     val name: String,
     val photoUrl: String?,
 )
