@@ -45,7 +45,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
@@ -144,13 +143,14 @@ class MapFragment : Fragment() {
         binding.mapView.apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
-            minZoomLevel = Constants.MAP_MIN_ZOOM
-            setScrollableAreaLimitDouble(
-                BoundingBox(
-                    Constants.MAP_MAX_SCROLL_LAT, Constants.MAP_MAX_SCROLL_LNG,
-                    -Constants.MAP_MAX_SCROLL_LAT, -Constants.MAP_MAX_SCROLL_LNG,
-                )
+            setHorizontalMapRepetitionEnabled(true)
+            setVerticalMapRepetitionEnabled(false)
+            setScrollableAreaLimitLatitude(
+                MapView.getTileSystem().getMaxLatitude(),
+                MapView.getTileSystem().getMinLatitude(),
+                0,
             )
+            minZoomLevel = Constants.MAP_MIN_ZOOM
             controller.setZoom(Constants.MAP_DEFAULT_ZOOM)
             controller.setCenter(GeoPoint(Constants.MAP_DEFAULT_LAT, Constants.MAP_DEFAULT_LNG))
             addMapEventsOverlay()
@@ -556,10 +556,18 @@ class MapFragment : Fragment() {
 
     private fun drawPhotoInner(canvas: Canvas, photo: Bitmap, cx: Float, cy: Float, cr: Float) {
         val diameter = (cr * 2).toInt().coerceAtLeast(1)
-        val scaled = if (photo.width != diameter || photo.height != diameter) {
-            Bitmap.createScaledBitmap(photo, diameter, diameter, true)
+        val square = if (photo.width != photo.height) {
+            val cropSize = minOf(photo.width, photo.height)
+            val cropLeft = (photo.width - cropSize) / 2
+            val cropTop = (photo.height - cropSize) / 2
+            Bitmap.createBitmap(photo, cropLeft, cropTop, cropSize, cropSize)
         } else {
             photo
+        }
+        val scaled = if (square.width != diameter || square.height != diameter) {
+            Bitmap.createScaledBitmap(square, diameter, diameter, true)
+        } else {
+            square
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = android.graphics.BitmapShader(

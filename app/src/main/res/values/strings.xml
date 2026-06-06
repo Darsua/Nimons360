@@ -92,6 +92,8 @@
     <string name="map_long_press_hint">Long press on map to mark a location</string>
     <string name="map_using_last_known_location">Showing last known location</string>
     <string name="map_add_photo">Add photo</string>
+    <string name="map_photo_preview_hint">Pinch to zoom</string>
+    <string name="map_photo_preview_counter">%1$d / %2$d</string>
     <string name="map_delete_confirm_title">Delete location?</string>
     <string name="map_delete_confirm_message">This will permanently remove \"%1$s\" and all its photos.</string>
     <string name="map_delete_confirm_yes">Delete</string>

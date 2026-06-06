@@ -12,6 +12,7 @@ class LocationPhotoAdapter(
     private val bitmaps: MutableList<Bitmap>,
     private val onRemove: (Int) -> Unit,
     private val onAddClick: (() -> Unit)? = null,
+    private val onPhotoClick: ((Int) -> Unit)? = null,
     private val maxPhotos: Int = 5,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
@@ -50,6 +51,10 @@ class LocationPhotoAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         if (holder !is PhotoViewHolder) return
         holder.image.setImageBitmap(bitmaps[position])
+        holder.image.setOnClickListener {
+            val pos = holder.adapterPosition
+            if (pos != RecyclerView.NO_POSITION) onPhotoClick?.invoke(pos)
+        }
         holder.remove.visibility = if (editable) View.VISIBLE else View.GONE
         if (editable) {
             holder.remove.setOnClickListener {

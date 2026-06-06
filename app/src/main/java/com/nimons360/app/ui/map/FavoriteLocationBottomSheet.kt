@@ -56,7 +56,11 @@ class FavoriteLocationBottomSheet : BottomSheetDialogFragment() {
         }
 
         // Photo strip
-        photoAdapter = LocationPhotoAdapter(photoBitmaps, onRemove = {})
+        photoAdapter = LocationPhotoAdapter(
+            bitmaps = photoBitmaps,
+            onRemove = {},
+            onPhotoClick = { index -> showPhotoPreview(index) },
+        )
         binding.rvPhotos.layoutManager =
             LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
         binding.rvPhotos.adapter = photoAdapter
@@ -92,6 +96,15 @@ class FavoriteLocationBottomSheet : BottomSheetDialogFragment() {
 
         binding.btnDelete.setOnClickListener { showDeleteConfirmation(entity.name) }
         binding.btnClose.setOnClickListener { dismiss() }
+    }
+
+    private fun showPhotoPreview(index: Int) {
+        val photoPaths = viewModel.selectedFavoriteLocation.value?.photoPaths.orEmpty()
+        if (index !in photoPaths.indices) return
+        PhotoPreviewDialog.newInstance(
+            photoPaths = photoPaths,
+            initialIndex = index,
+        ).show(childFragmentManager, PhotoPreviewDialog.TAG)
     }
 
     private fun showDeleteConfirmation(name: String) {
