@@ -30,7 +30,7 @@ swipeRefreshLayout = "1.1.0"
 livekitAndroid = "2.24.1"
 googleServices = "4.4.2"
 firebaseBom = "33.1.2"
-ucrop = "2.2.11"
+ucrop = "2.2.8"
 zxing = "3.5.3"
 
 [libraries]

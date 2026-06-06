@@ -129,6 +129,7 @@ class ProfileViewModel @Inject constructor(
             // Unsubscribe from notifications before signing out
             notificationRepository.unsubscribeDeviceToken()
 
+            userRepository.clearCurrentUser()
             tokenManager.clearToken()
             _signedOut.tryEmit(Unit)
         }
