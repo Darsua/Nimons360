@@ -61,12 +61,14 @@ class LivePresenceManager @Inject constructor(
     @Volatile private var webSocket: WebSocket? = null
     @Volatile private var isStarted = false
     @Volatile private var isConnecting = false
+    @Volatile private var isLocationTrackingActive = false
     @Volatile private var broadcastingFamilyId: Int? = null
     @Volatile private var broadcastingStartedAtMs: Long? = null
     @Volatile private var currentUserName: String = "User"
     @Volatile private var didRequestCurrentUser = false
 
     private var senderJob: Job? = null
+    private var heartbeatJob: Job? = null
     private var cleanupJob: Job? = null
     private var reconnectJob: Job? = null
 
@@ -74,6 +76,36 @@ class LivePresenceManager @Inject constructor(
         isStarted = true
         loadCurrentUserNameIfNeeded()
         connectWebSocket()
+    }
+
+    fun startLocationTracking() {
+        isLocationTrackingActive = true
+        start()
+        sendPresenceUpdate()
+    }
+
+    fun stopLocationTracking() {
+        if (!isLocationTrackingActive) return
+        isLocationTrackingActive = false
+        sendPresenceUpdate()
+    }
+
+    fun stop() {
+        isStarted = false
+        isConnecting = false
+        isLocationTrackingActive = false
+        broadcastingFamilyId = null
+        broadcastingStartedAtMs = null
+        currentUserName = "User"
+        didRequestCurrentUser = false
+        reconnectJob?.cancel()
+        reconnectJob = null
+        val socket = webSocket
+        webSocket = null
+        socket?.close(NORMAL_CLOSURE_CODE, "Presence stopped")
+        clearSocketLoops()
+        _memberPresences.value = emptyMap()
+        _liveFamilyBadges.value = emptyMap()
     }
 
     private fun loadCurrentUserNameIfNeeded() {
@@ -96,6 +128,7 @@ class LivePresenceManager @Inject constructor(
             broadcastingFamilyId = null
             broadcastingStartedAtMs = null
         }
+        start()
         sendPresenceUpdate()
     }
 
@@ -113,8 +146,13 @@ class LivePresenceManager @Inject constructor(
 
         webSocket = okHttpClient.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                if (!isStarted || this@LivePresenceManager.webSocket !== webSocket) {
+                    webSocket.close(NORMAL_CLOSURE_CODE, "Presence stopped")
+                    return
+                }
                 isConnecting = false
                 startSenderLoop()
+                startHeartbeatLoop()
                 startCleanupLoop()
                 sendPresenceUpdate()
             }
@@ -124,15 +162,17 @@ class LivePresenceManager @Inject constructor(
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                isConnecting = false
-                clearSocketAndLoops()
-                scheduleReconnect()
+                if (clearSocketAndLoops(webSocket)) {
+                    isConnecting = false
+                    scheduleReconnect()
+                }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                isConnecting = false
-                clearSocketAndLoops()
-                scheduleReconnect()
+                if (clearSocketAndLoops(webSocket)) {
+                    isConnecting = false
+                    scheduleReconnect()
+                }
             }
         })
     }
@@ -143,6 +183,16 @@ class LivePresenceManager @Inject constructor(
             while (isStarted && webSocket != null) {
                 sendPresenceUpdate()
                 kotlinx.coroutines.delay(Constants.WS_PRESENCE_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun startHeartbeatLoop() {
+        heartbeatJob?.cancel()
+        heartbeatJob = scope.launch {
+            while (isStarted && webSocket != null) {
+                sendPing()
+                kotlinx.coroutines.delay(Constants.WS_PING_INTERVAL_MS)
             }
         }
     }
@@ -176,22 +226,36 @@ class LivePresenceManager @Inject constructor(
         if (!isStarted || reconnectJob?.isActive == true) return
         reconnectJob = scope.launch {
             kotlinx.coroutines.delay(Constants.WS_RECONNECT_DELAY_MS)
+            reconnectJob = null
             connectWebSocket()
         }
     }
 
-    private fun clearSocketAndLoops() {
+    private fun clearSocketAndLoops(closedSocket: WebSocket): Boolean {
+        if (webSocket !== closedSocket) return false
         webSocket = null
+        clearSocketLoops()
+        return true
+    }
+
+    private fun clearSocketLoops() {
         senderJob?.cancel()
         senderJob = null
+        heartbeatJob?.cancel()
+        heartbeatJob = null
         cleanupJob?.cancel()
         cleanupJob = null
     }
 
     private fun sendPresenceUpdate() {
         val socket = webSocket ?: return
-        val location = if (isLocationSharingEnabled) locationProvider.location.value else null
+        val location = if (isLocationTrackingActive && isLocationSharingEnabled) {
+            locationProvider.location.value
+        } else {
+            null
+        }
         val familyId = broadcastingFamilyId
+        val battery = batteryInfoProvider.state.value
 
         val streamingObject = JSONObject().apply {
             put("active", familyId != null)
@@ -210,14 +274,24 @@ class LivePresenceManager @Inject constructor(
                 put("latitude", location?.latitude ?: 0.0)
                 put("longitude", location?.longitude ?: 0.0)
                 put("rotation", orientationSensorManager.heading.value.toDouble())
-                put("batteryLevel", batteryInfoProvider.getLevel())
-                put("isCharging", batteryInfoProvider.isCharging())
+                put("batteryLevel", battery.level)
+                put("isCharging", battery.isCharging)
                 put("internetStatus", resolveInternetStatus())
                 put("metadata", JSONObject().apply { put("streaming", streamingObject) })
             })
             put("timestamp", Instant.now().toString())
         }
 
+        socket.send(envelope.toString())
+    }
+
+    private fun sendPing() {
+        val socket = webSocket ?: return
+        val envelope = JSONObject().apply {
+            put("type", "ping")
+            put("payload", JSONObject())
+            put("timestamp", Instant.now().toString())
+        }
         socket.send(envelope.toString())
     }
 
@@ -230,6 +304,7 @@ class LivePresenceManager @Inject constructor(
         val root = runCatching { JSONObject(raw) }.getOrNull() ?: return
         when (root.optString("type")) {
             "member_presence_updated" -> handlePresenceUpdate(root)
+            "pong" -> Unit
         }
     }
 
@@ -301,5 +376,9 @@ class LivePresenceManager @Inject constructor(
         optJSONObject("metadata")?.let { return it }
         val text = optString("metadata").takeIf { it.isNotBlank() } ?: return null
         return runCatching { JSONObject(text) }.getOrNull()
+    }
+
+    private companion object {
+        const val NORMAL_CLOSURE_CODE = 1000
     }
 }

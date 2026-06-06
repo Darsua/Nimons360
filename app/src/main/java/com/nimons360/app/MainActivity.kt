@@ -1,12 +1,15 @@
 package com.nimons360.app
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.os.bundleOf
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.activity.OnBackPressedCallback
@@ -24,11 +27,13 @@ import com.nimons360.app.data.local.TokenManager
 import com.nimons360.app.service.LocationForegroundService
 import com.nimons360.app.util.NetworkObserver
 import com.nimons360.app.util.NetworkStatus
+import com.nimons360.app.util.LivePresenceManager
 import com.nimons360.app.util.PreferencesManager
 import com.nimons360.app.util.SessionEvent
 import com.nimons360.app.util.SessionManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -41,6 +46,7 @@ class MainActivity : AppCompatActivity() {
     @Inject lateinit var networkObserver: NetworkObserver
     @Inject lateinit var tokenManager: TokenManager
     @Inject lateinit var preferencesManager: PreferencesManager
+    @Inject lateinit var livePresenceManager: LivePresenceManager
     private var lastBackPressedAtMs: Long = 0L
     private var networkDialog: androidx.appcompat.app.AlertDialog? = null
     private var pendingFamilyDeepLink: FamilyDeepLink? = null
@@ -142,6 +148,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         navController.addOnDestinationChangedListener { _, destination, _ ->
+            syncLocationTrackingForSession(destination.id)
             val hideNav = destination.id in noNavDestinations
             binding.bottomNavigation.visibility = if (hideNav) View.GONE else View.VISIBLE
             binding.fabCreateFamily.isEnabled = destination.id != R.id.createFamilyFragment
@@ -291,14 +298,49 @@ class MainActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 preferencesManager.isLocationSharingEnabled.collect { enabled ->
                     if (!tokenManager.hasToken()) return@collect
+                    livePresenceManager.start()
                     if (enabled) {
-                        startService(LocationForegroundService.createStartIntent(this@MainActivity))
+                        startLocationTrackingService()
                     } else {
-                        startService(LocationForegroundService.createStopIntent(this@MainActivity))
+                        stopLocationTrackingService()
                     }
                 }
             }
         }
+    }
+
+    private fun syncLocationTrackingForSession(destinationId: Int) {
+        if (destinationId == R.id.loginFragment || !tokenManager.hasToken()) {
+            stopLocationTrackingService()
+            livePresenceManager.stop()
+            return
+        }
+
+        livePresenceManager.start()
+        lifecycleScope.launch {
+            if (preferencesManager.isLocationSharingEnabled.first()) {
+                startLocationTrackingService()
+            } else {
+                stopLocationTrackingService()
+            }
+        }
+    }
+
+    private fun startLocationTrackingService() {
+        if (!tokenManager.hasToken()) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+            != PackageManager.PERMISSION_GRANTED
+        ) return
+
+        ContextCompat.startForegroundService(
+            this,
+            LocationForegroundService.createStartIntent(this),
+        )
+    }
+
+    private fun stopLocationTrackingService() {
+        livePresenceManager.stopLocationTracking()
+        stopService(LocationForegroundService.createStartIntent(this))
     }
 
     private fun showNoNetworkDialog() {
@@ -320,7 +362,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun navigateToLogin() {
-        startService(LocationForegroundService.createStopIntent(this))
+        stopLocationTrackingService()
+        livePresenceManager.stop()
         navController.navigate(
             R.id.loginFragment,
             null,

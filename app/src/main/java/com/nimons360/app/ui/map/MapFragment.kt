@@ -318,7 +318,8 @@ class MapFragment : Fragment() {
 
     private fun ensureLocationServiceRunning() {
         if (viewModel.isLocationSharingEnabled.value) {
-            requireContext().startService(
+            ContextCompat.startForegroundService(
+                requireContext(),
                 LocationForegroundService.createStartIntent(requireContext())
             )
         }

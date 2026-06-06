@@ -7,6 +7,9 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -15,6 +18,7 @@ import com.nimons360.app.databinding.BottomSheetMemberInfoBinding
 import com.nimons360.app.domain.model.MemberPresence
 import com.nimons360.app.util.toAvatarColor
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MemberInfoBottomSheet : BottomSheetDialogFragment() {
@@ -27,6 +31,7 @@ class MemberInfoBottomSheet : BottomSheetDialogFragment() {
     private val binding get() = _binding!!
 
     private val viewModel: MapViewModel by viewModels(ownerProducer = { requireParentFragment() })
+    private var boundAvatarKey: Pair<String, String?>? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -39,10 +44,49 @@ class MemberInfoBottomSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        viewModel.selectedPresence.value?.let { bind(it) } ?: dismiss()
+        if (viewModel.selectedPresence.value == null) {
+            dismiss()
+            return
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.selectedPresence.collect { presence ->
+                    presence?.let(::bind)
+                }
+            }
+        }
     }
 
     private fun bind(presence: MemberPresence) {
+        bindAvatar(presence)
+
+        binding.tvName.text = presence.fullName
+        binding.tvMeTag.isVisible = presence.isSelf
+        binding.tvEmail.text = presence.email
+        binding.tvLocation.text = getString(
+            R.string.map_location_coords,
+            presence.latitude,
+            presence.longitude,
+        )
+
+        val chargingLabel = if (presence.isCharging) {
+            getString(R.string.map_charging)
+        } else {
+            getString(R.string.map_not_charging)
+        }
+        binding.tvBattery.text = getString(R.string.map_battery_level, presence.batteryLevel, chargingLabel)
+
+        binding.tvInternet.text = when (presence.internetStatus) {
+            "wifi" -> getString(R.string.map_wifi)
+            else -> getString(R.string.map_mobile_data)
+        }
+    }
+
+    private fun bindAvatar(presence: MemberPresence) {
+        val avatarKey = presence.fullName to presence.profileImageUrl
+        if (avatarKey == boundAvatarKey) return
+        boundAvatarKey = avatarKey
+
         val initial = presence.fullName.firstOrNull()?.uppercaseChar() ?: '?'
         val avatarColor = presence.fullName.toAvatarColor()
 
@@ -53,6 +97,8 @@ class MemberInfoBottomSheet : BottomSheetDialogFragment() {
         }
 
         if (!presence.profileImageUrl.isNullOrBlank()) {
+            binding.ivAvatarPhoto.isVisible = false
+            binding.tvAvatar.isVisible = true
             Glide.with(this)
                 .load(presence.profileImageUrl)
                 .circleCrop()
@@ -79,34 +125,15 @@ class MemberInfoBottomSheet : BottomSheetDialogFragment() {
                 })
                 .into(binding.ivAvatarPhoto)
         } else {
+            Glide.with(this).clear(binding.ivAvatarPhoto)
             binding.ivAvatarPhoto.isVisible = false
             binding.tvAvatar.isVisible = true
-        }
-
-        binding.tvName.text = presence.fullName
-        binding.tvMeTag.isVisible = presence.isSelf
-        binding.tvEmail.text = presence.email
-        binding.tvLocation.text = getString(
-            R.string.map_location_coords,
-            presence.latitude,
-            presence.longitude,
-        )
-
-        val chargingLabel = if (presence.isCharging) {
-            getString(R.string.map_charging)
-        } else {
-            getString(R.string.map_not_charging)
-        }
-        binding.tvBattery.text = getString(R.string.map_battery_level, presence.batteryLevel, chargingLabel)
-
-        binding.tvInternet.text = when (presence.internetStatus) {
-            "wifi" -> getString(R.string.map_wifi)
-            else -> getString(R.string.map_mobile_data)
         }
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
+        boundAvatarKey = null
         _binding = null
     }
 }

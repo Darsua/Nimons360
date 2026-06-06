@@ -66,7 +66,9 @@ class MapViewModel @Inject constructor(
         _currentUser,
         locationProvider.location,
         orientationSensorManager.heading,
-    ) { user, location, heading ->
+        batteryInfoProvider.state,
+        networkObserver.networkType,
+    ) { user, location, heading, battery, networkType ->
         if (user == null || location == null) null
         else MemberPresence(
             userId = user.id,
@@ -75,9 +77,9 @@ class MapViewModel @Inject constructor(
             latitude = location.latitude,
             longitude = location.longitude,
             rotation = heading,
-            batteryLevel = batteryInfoProvider.getLevel(),
-            isCharging = batteryInfoProvider.isCharging(),
-            internetStatus = if (networkObserver.getNetworkType() == "wifi") "wifi" else "mobile",
+            batteryLevel = battery.level,
+            isCharging = battery.isCharging,
+            internetStatus = if (networkType == "wifi") "wifi" else "mobile",
             lastSeenAtMs = System.currentTimeMillis(),
             profileImageUrl = user.profileImageUrl,
         )
@@ -94,6 +96,9 @@ class MapViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<MapUiState>(MapUiState.Loading)
     val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
+
+    private val _selectedPresence = MutableStateFlow<MemberPresence?>(null)
+    val selectedPresence: StateFlow<MemberPresence?> = _selectedPresence.asStateFlow()
 
     val visiblePresences: StateFlow<Map<Int, MemberPresence>> = combine(
         livePresenceManager.memberPresences,
@@ -137,6 +142,25 @@ class MapViewModel @Inject constructor(
         livePresenceManager.start()
         loadMyFamilies()
         loadCurrentUser()
+        observeSelectedPresence()
+    }
+
+    private fun observeSelectedPresence() {
+        viewModelScope.launch {
+            combine(
+                livePresenceManager.memberPresences,
+                selfPresence,
+            ) { members, self -> members to self }
+                .collect { (members, self) ->
+                    val selected = _selectedPresence.value ?: return@collect
+                    val latest = if (selected.isSelf) {
+                        self?.copy(isSelf = true)
+                    } else {
+                        members[selected.userId]
+                    }
+                    if (latest != null) _selectedPresence.value = latest
+                }
+        }
     }
 
     private fun loadMyFamilies() {
@@ -229,11 +253,12 @@ class MapViewModel @Inject constructor(
     }
 
     fun setSelectedPresence(presence: MemberPresence?) {
-        _selectedPresence.value = presence
+        _selectedPresence.value = when {
+            presence == null -> null
+            presence.isSelf -> selfPresence.value?.copy(isSelf = true) ?: presence
+            else -> livePresenceManager.memberPresences.value[presence.userId] ?: presence
+        }
     }
-
-    private val _selectedPresence = MutableStateFlow<MemberPresence?>(null)
-    val selectedPresence: StateFlow<MemberPresence?> = _selectedPresence.asStateFlow()
 
     private val _selectedFavoriteLocation = MutableStateFlow<FavoriteLocationEntity?>(null)
     val selectedFavoriteLocation: StateFlow<FavoriteLocationEntity?> = _selectedFavoriteLocation.asStateFlow()

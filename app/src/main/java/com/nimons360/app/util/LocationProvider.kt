@@ -61,13 +61,13 @@ class LocationProvider @Inject constructor(
         )
     }
 
-    /** Call from Fragment.onResume() after location permission is granted. */
+    /** Start continuous updates while the location foreground service is active. */
     @SuppressLint("MissingPermission")
     fun startUpdates() {
         fusedClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
     }
 
-    /** Call from Fragment.onPause(). */
+    /** Stop updates when location sharing is turned off or the service is destroyed. */
     fun stopUpdates() {
         fusedClient.removeLocationUpdates(locationCallback)
     }

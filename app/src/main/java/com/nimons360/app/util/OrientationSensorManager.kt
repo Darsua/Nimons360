@@ -25,6 +25,7 @@ class OrientationSensorManager @Inject constructor(
 
     private val rotationMatrix = FloatArray(9)
     private val orientationAngles = FloatArray(3)
+    private var registrationCount = 0
 
     private val listener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
@@ -37,15 +38,23 @@ class OrientationSensorManager @Inject constructor(
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
 
-    /** Call from Fragment.onResume(). */
+    /**
+     * Registers a consumer. The sensor stays active until every consumer unregisters.
+     */
+    @Synchronized
     fun register() {
-        rotationVectorSensor?.let {
-            sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI)
+        registrationCount += 1
+        if (registrationCount != 1) return
+        rotationVectorSensor?.let { sensor ->
+            sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         }
     }
 
-    /** Call from Fragment.onPause(). */
+    @Synchronized
     fun unregister() {
+        if (registrationCount == 0) return
+        registrationCount -= 1
+        if (registrationCount != 0) return
         sensorManager.unregisterListener(listener)
     }
 }
