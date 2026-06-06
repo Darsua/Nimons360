@@ -39,12 +39,28 @@ class BroadcastViewModel @Inject constructor(
     }
 
     fun profileImageUrlFor(identity: String, displayName: String): String? {
-        val normalizedIdentity = identity.trim()
+        val normalizedIdentity = normalizeIdentity(identity)
         return _familyMembers.value.firstOrNull { member ->
             member.id?.toString() == normalizedIdentity ||
                 member.email.equals(normalizedIdentity, ignoreCase = true) ||
                 member.fullName.equals(displayName, ignoreCase = true)
         }?.profileImageUrl
+    }
+
+    fun refreshChatProfileImages(): List<LivestreamChatItem> {
+        val refreshed = chatHistory.map { item ->
+            if (item.type == com.nimons360.app.ui.livestream.interaction.LivestreamChatItemType.Comment) {
+                item.copy(
+                    profileImageUrl = profileImageUrlFor(item.senderIdentity, item.senderName)
+                        ?: item.profileImageUrl
+                )
+            } else {
+                item
+            }
+        }
+        chatHistory.clear()
+        chatHistory.addAll(refreshed)
+        return refreshed
     }
 
     fun startBroadcast() {
@@ -153,6 +169,15 @@ class BroadcastViewModel @Inject constructor(
 
     fun clearChatItems() {
         chatHistory.clear()
+    }
+
+    private fun normalizeIdentity(identity: String): String {
+        val trimmed = identity.trim()
+        return if (trimmed.startsWith("Identity(value=") && trimmed.endsWith(")")) {
+            trimmed.removePrefix("Identity(value=").removeSuffix(")").trim()
+        } else {
+            trimmed
+        }
     }
 
     private fun toUserFriendlyTokenError(raw: String?): String {

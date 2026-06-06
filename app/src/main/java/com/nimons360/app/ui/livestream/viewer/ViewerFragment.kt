@@ -249,6 +249,7 @@ class ViewerFragment : Fragment() {
                 launch {
                     viewModel.familyMembers.collect {
                         updateViewersBottomSheetContent()
+                        chatAdapter.submitList(viewModel.refreshChatProfileImages())
                     }
                 }
             }
@@ -524,6 +525,7 @@ class ViewerFragment : Fragment() {
         when (event) {
             is LivestreamInteractionEvent.Comment -> {
                 appendCommentToHistory(
+                    senderIdentity = event.senderIdentity,
                     senderName = event.senderName.ifBlank { getString(R.string.you) },
                     message = event.message,
                 )
@@ -535,12 +537,18 @@ class ViewerFragment : Fragment() {
         }
     }
 
-    private fun appendCommentToHistory(senderName: String, message: String) {
+    private fun appendCommentToHistory(
+        senderIdentity: String,
+        senderName: String,
+        message: String,
+    ) {
         val updated = viewModel.appendChatItem(
             LivestreamChatItem(
                 id = System.currentTimeMillis() + Random.nextLong(0, 1000),
+                senderIdentity = senderIdentity,
                 senderName = senderName,
                 message = message,
+                profileImageUrl = viewModel.profileImageUrlFor(senderIdentity, senderName),
             ),
             FEED_MAX_ITEMS,
         )

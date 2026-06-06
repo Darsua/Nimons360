@@ -7,6 +7,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.nimons360.app.databinding.ItemLivestreamCommentBinding
 import com.nimons360.app.databinding.ItemLivestreamLogBinding
+import com.nimons360.app.util.loadAvatar
 
 enum class LivestreamChatItemType {
     Comment,
@@ -15,8 +16,10 @@ enum class LivestreamChatItemType {
 
 data class LivestreamChatItem(
     val id: Long,
+    val senderIdentity: String = "",
     val senderName: String,
     val message: String,
+    val profileImageUrl: String? = null,
     val type: LivestreamChatItemType = LivestreamChatItemType.Comment,
 )
 
@@ -65,6 +68,7 @@ class LivestreamChatAdapter : ListAdapter<LivestreamChatItem, RecyclerView.ViewH
     ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(item: LivestreamChatItem) {
+            binding.ivAvatar.loadAvatar(item.senderName, item.profileImageUrl)
             binding.tvSender.text = item.senderName
             binding.tvMessage.text = item.message
         }
