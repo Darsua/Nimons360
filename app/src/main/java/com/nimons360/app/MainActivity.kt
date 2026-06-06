@@ -21,8 +21,10 @@ import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.nimons360.app.databinding.ActivityMainBinding
 import com.nimons360.app.data.local.TokenManager
+import com.nimons360.app.service.LocationForegroundService
 import com.nimons360.app.util.NetworkObserver
 import com.nimons360.app.util.NetworkStatus
+import com.nimons360.app.util.PreferencesManager
 import com.nimons360.app.util.SessionEvent
 import com.nimons360.app.util.SessionManager
 import dagger.hilt.android.AndroidEntryPoint
@@ -38,6 +40,7 @@ class MainActivity : AppCompatActivity() {
     @Inject lateinit var sessionManager: SessionManager
     @Inject lateinit var networkObserver: NetworkObserver
     @Inject lateinit var tokenManager: TokenManager
+    @Inject lateinit var preferencesManager: PreferencesManager
     private var lastBackPressedAtMs: Long = 0L
     private var networkDialog: androidx.appcompat.app.AlertDialog? = null
     private var pendingFamilyDeepLink: FamilyDeepLink? = null
@@ -72,6 +75,7 @@ class MainActivity : AppCompatActivity() {
         setupBackNavigationBehavior()
         observeSessionEvents()
         observeNetworkStatus()
+        observeLocationSharing()
     }
 
     private fun setupBackNavigationBehavior() {
@@ -282,6 +286,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun observeLocationSharing() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                preferencesManager.isLocationSharingEnabled.collect { enabled ->
+                    if (!tokenManager.hasToken()) return@collect
+                    if (enabled) {
+                        startService(LocationForegroundService.createStartIntent(this@MainActivity))
+                    } else {
+                        startService(LocationForegroundService.createStopIntent(this@MainActivity))
+                    }
+                }
+            }
+        }
+    }
+
     private fun showNoNetworkDialog() {
         if (networkDialog?.isShowing == true) return
 
@@ -301,6 +320,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun navigateToLogin() {
+        startService(LocationForegroundService.createStopIntent(this))
         navController.navigate(
             R.id.loginFragment,
             null,
