@@ -11,15 +11,16 @@ import android.view.ViewGroup
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.bumptech.glide.Glide
-import com.bumptech.glide.request.target.CustomTarget
-import com.bumptech.glide.request.transition.Transition
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.nimons360.app.R
 import com.nimons360.app.databinding.BottomSheetFavoriteLocationBinding
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @AndroidEntryPoint
 class FavoriteLocationBottomSheet : BottomSheetDialogFragment() {
@@ -60,17 +61,12 @@ class FavoriteLocationBottomSheet : BottomSheetDialogFragment() {
             LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
         binding.rvPhotos.adapter = photoAdapter
 
-        entity.photoPaths.forEach { path ->
-            Glide.with(this)
-                .asBitmap()
-                .load(File(path))
-                .into(object : CustomTarget<Bitmap>() {
-                    override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
-                        photoAdapter.addBitmap(resource)
-                        binding.rvPhotos.isVisible = true
-                    }
-                    override fun onLoadCleared(placeholder: android.graphics.drawable.Drawable?) {}
-                })
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val bitmaps = entity.photoPaths.mapNotNull { path -> BitmapFactory.decodeFile(path) }
+            withContext(Dispatchers.Main) {
+                bitmaps.forEach { bmp -> photoAdapter.addBitmap(bmp) }
+                if (bitmaps.isNotEmpty()) binding.rvPhotos.isVisible = true
+            }
         }
 
         binding.btnNavigate.setOnClickListener {
