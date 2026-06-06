@@ -1131,9 +1131,10 @@ class FamilyDetailFragment : Fragment() {
             itemsIndexed(
                 items = members,
                 key = { index, member ->
-                    member.id?.let { "member-id-$it" }
-                        ?: member.email.takeIf { it.isNotBlank() }?.let { "member-email-$it" }
-                        ?: "member-index-$index"
+                    val identity = member.id?.toString()
+                        ?: member.email.takeIf { it.isNotBlank() }
+                        ?: "unknown"
+                    "member-$index-$identity"
                 },
             ) { _, member ->
                 MemberRow(
