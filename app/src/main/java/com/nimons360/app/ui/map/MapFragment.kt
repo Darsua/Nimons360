@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -79,6 +80,7 @@ class MapFragment : Fragment() {
     private var selfPhotoUrl: String? = null
     private var selfPhotoLoadingUrl: String? = null
     private var hasAutocentered = false
+    private var canPersistMapViewport = false
     private var lastArrowHeading = Float.NaN
 
     private val searchResultAdapter = SearchResultAdapter(
@@ -87,6 +89,7 @@ class MapFragment : Fragment() {
                 ?: return@memberClick
             binding.searchView.hide()
             binding.searchBar.setText(presence.fullName)
+            canPersistMapViewport = true
             binding.mapView.controller.animateTo(GeoPoint(presence.latitude, presence.longitude))
             viewModel.setSelectedPresence(presence)
             MemberInfoBottomSheet().show(childFragmentManager, MemberInfoBottomSheet.TAG)
@@ -94,6 +97,7 @@ class MapFragment : Fragment() {
         onLocationClick = { entity ->
             binding.searchView.hide()
             binding.searchBar.setText(entity.name)
+            canPersistMapViewport = true
             binding.mapView.controller.animateTo(GeoPoint(entity.latitude, entity.longitude))
         },
     )
@@ -157,6 +161,7 @@ class MapFragment : Fragment() {
     }
 
     private fun setupMap() {
+        val storedViewport = loadMapViewport()
         binding.mapView.apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
@@ -168,11 +173,81 @@ class MapFragment : Fragment() {
                 0,
             )
             minZoomLevel = Constants.MAP_MIN_ZOOM
-            controller.setZoom(Constants.MAP_DEFAULT_ZOOM)
-            controller.setCenter(GeoPoint(Constants.MAP_DEFAULT_LAT, Constants.MAP_DEFAULT_LNG))
+            controller.setZoom(
+                storedViewport?.zoom?.coerceIn(minZoomLevel, maxZoomLevel)
+                    ?: Constants.MAP_DEFAULT_ZOOM,
+            )
+            controller.setCenter(
+                storedViewport?.let { GeoPoint(it.latitude, it.longitude) }
+                    ?: GeoPoint(Constants.MAP_DEFAULT_LAT, Constants.MAP_DEFAULT_LNG),
+            )
             addMapEventsOverlay()
         }
+        if (storedViewport != null) {
+            hasAutocentered = true
+            canPersistMapViewport = true
+        }
     }
+
+    private fun loadMapViewport(): MapViewport? {
+        val prefs = requireContext().getSharedPreferences(MAP_PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_HAS_MAP_VIEWPORT, false)) return null
+
+        val latitude = Double.fromBits(
+            prefs.getLong(KEY_MAP_VIEWPORT_LATITUDE, Double.NaN.toBits()),
+        )
+        val longitude = Double.fromBits(
+            prefs.getLong(KEY_MAP_VIEWPORT_LONGITUDE, Double.NaN.toBits()),
+        )
+        val zoom = Double.fromBits(
+            prefs.getLong(KEY_MAP_VIEWPORT_ZOOM, Double.NaN.toBits()),
+        )
+        if (
+            !latitude.isFinite() ||
+            !longitude.isFinite() ||
+            !zoom.isFinite() ||
+            latitude !in -Constants.MAP_MAX_SCROLL_LAT..Constants.MAP_MAX_SCROLL_LAT
+        ) {
+            return null
+        }
+
+        return MapViewport(
+            latitude = latitude,
+            longitude = normalizeLongitude(longitude),
+            zoom = zoom,
+        )
+    }
+
+    private fun saveMapViewport() {
+        if (_binding == null) return
+
+        val center = binding.mapView.mapCenter
+        val latitude = center.latitude
+        val longitude = normalizeLongitude(center.longitude)
+        val zoom = binding.mapView.zoomLevelDouble
+        if (!latitude.isFinite() || !longitude.isFinite() || !zoom.isFinite()) return
+        val isUntouchedDefaultViewport =
+            abs(latitude - Constants.MAP_DEFAULT_LAT) < MAP_VIEWPORT_COORDINATE_EPSILON &&
+                abs(longitude - Constants.MAP_DEFAULT_LNG) < MAP_VIEWPORT_COORDINATE_EPSILON &&
+                abs(zoom - Constants.MAP_DEFAULT_ZOOM) < MAP_VIEWPORT_ZOOM_EPSILON
+        if (!canPersistMapViewport && isUntouchedDefaultViewport) return
+
+        requireContext()
+            .getSharedPreferences(MAP_PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_HAS_MAP_VIEWPORT, true)
+            .putLong(KEY_MAP_VIEWPORT_LATITUDE, latitude.toBits())
+            .putLong(KEY_MAP_VIEWPORT_LONGITUDE, longitude.toBits())
+            .putLong(KEY_MAP_VIEWPORT_ZOOM, zoom.toBits())
+            .apply()
+    }
+
+    private fun normalizeLongitude(longitude: Double): Double =
+        ((longitude + Constants.MAP_MAX_SCROLL_LNG) %
+            (Constants.MAP_MAX_SCROLL_LNG * 2) +
+            (Constants.MAP_MAX_SCROLL_LNG * 2)) %
+            (Constants.MAP_MAX_SCROLL_LNG * 2) -
+            Constants.MAP_MAX_SCROLL_LNG
 
     private fun setupSearch() {
         binding.rvSearchResults.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(requireContext())
@@ -215,6 +290,7 @@ class MapFragment : Fragment() {
             override fun singleTapConfirmedHelper(p: GeoPoint?) = false
             override fun longPressHelper(p: GeoPoint?): Boolean {
                 p ?: return false
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 openMarkLocationSheet(p.latitude, p.longitude, useCurrentLocation = false)
                 return true
             }
@@ -276,6 +352,7 @@ class MapFragment : Fragment() {
 
         binding.fabRecenter.setOnClickListener {
             viewModel.currentLocation.value?.let { loc ->
+                canPersistMapViewport = true
                 binding.mapView.controller.animateTo(
                     GeoPoint(loc.latitude, loc.longitude),
                     Constants.MAP_AUTOCENTER_ZOOM,
@@ -322,8 +399,8 @@ class MapFragment : Fragment() {
     }
 
     private fun setupLongPressHint() {
-        val prefs = requireContext().getSharedPreferences("map_prefs", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("hint_long_press_shown", false)) return
+        val prefs = requireContext().getSharedPreferences(MAP_PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_LONG_PRESS_HINT_SHOWN, false)) return
 
         binding.cardLongPressHint.isVisible = true
         binding.cardLongPressHint.postDelayed({ dismissHint() }, 4000)
@@ -340,9 +417,9 @@ class MapFragment : Fragment() {
             }
             .start()
         requireContext()
-            .getSharedPreferences("map_prefs", Context.MODE_PRIVATE)
+            .getSharedPreferences(MAP_PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putBoolean("hint_long_press_shown", true)
+            .putBoolean(KEY_LONG_PRESS_HINT_SHOWN, true)
             .apply()
     }
 
@@ -887,6 +964,7 @@ class MapFragment : Fragment() {
     }
 
     override fun onPause() {
+        saveMapViewport()
         super.onPause()
         binding.mapView.onPause()
         orientationSensorManager.unregister()
@@ -910,7 +988,25 @@ class MapFragment : Fragment() {
         selfPhotoLoadingUrl = null
         _binding = null
         hasAutocentered = false
+        canPersistMapViewport = false
         lastArrowHeading = Float.NaN
         super.onDestroyView()
+    }
+
+    private data class MapViewport(
+        val latitude: Double,
+        val longitude: Double,
+        val zoom: Double,
+    )
+
+    private companion object {
+        const val MAP_PREFS_NAME = "map_prefs"
+        const val KEY_LONG_PRESS_HINT_SHOWN = "hint_long_press_shown"
+        const val KEY_HAS_MAP_VIEWPORT = "has_map_viewport"
+        const val KEY_MAP_VIEWPORT_LATITUDE = "map_viewport_latitude"
+        const val KEY_MAP_VIEWPORT_LONGITUDE = "map_viewport_longitude"
+        const val KEY_MAP_VIEWPORT_ZOOM = "map_viewport_zoom"
+        const val MAP_VIEWPORT_COORDINATE_EPSILON = 0.000001
+        const val MAP_VIEWPORT_ZOOM_EPSILON = 0.001
     }
 }
