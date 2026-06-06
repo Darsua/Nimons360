@@ -65,9 +65,36 @@
 
     <!-- Map — Favorite Location -->
     <string name="map_name_this_location">Name this location</string>
-    <string name="map_location_name_hint">e.g. Home, School…</string>
+    <string name="map_location_name_hint">e.g. Grandma\'s House</string>
     <string name="map_save_location">Save</string>
-    <string name="map_delete_favorite">Remove</string>
+    <string name="map_delete_favorite">Delete</string>
+
+    <!-- Map — Mark Location bottom sheet -->
+    <string name="map_mark_location">Mark Location</string>
+    <string name="map_edit_location">Edit Location</string>
+    <string name="map_label_location">LOCATION</string>
+    <string name="map_label_name">NAME</string>
+    <string name="map_label_description">DESCRIPTION</string>
+    <string name="map_label_photos">PHOTOS</string>
+    <string name="map_use_current_location">Use my current location</string>
+    <string name="map_current_location_applied">Current location applied</string>
+    <string name="map_last_known_location_applied">Last known location applied</string>
+    <string name="map_latitude_hint">Latitude</string>
+    <string name="map_longitude_hint">Longitude</string>
+    <string name="map_description_hint">Add a note about this place…</string>
+    <string name="map_save_location_btn">Save Location</string>
+    <string name="map_navigate_to">Navigate</string>
+    <string name="map_name_required">Name is required</string>
+    <string name="map_invalid_coords">Enter valid coordinates</string>
+    <string name="map_max_photos_reached">Maximum 5 photos</string>
+    <string name="map_photos_hint">Tap + to add photos · Max 5</string>
+    <string name="map_no_description">No description added</string>
+    <string name="map_long_press_hint">Long press on map to mark a location</string>
+    <string name="map_using_last_known_location">Showing last known location</string>
+    <string name="map_add_photo">Add photo</string>
+    <string name="map_delete_confirm_title">Delete location?</string>
+    <string name="map_delete_confirm_message">This will permanently remove \"%1$s\" and all its photos.</string>
+    <string name="map_delete_confirm_yes">Delete</string>
 
     <!-- Map — Permissions -->
     <string name="map_permission_rationale">Location access is needed to show your position on the map and share it with your family.</string>
@@ -81,9 +108,6 @@
     <string name="map_gps_off_message">Location is off — turn on to appear on the map</string>
     <string name="map_gps_paused_message">Location paused · showing last known position</string>
     <string name="map_gps_turn_on">Turn On</string>
-    <string name="map_placement_title">Favorite a location</string>
-    <string name="map_placement_subtitle">Pan the map to position your pin, name it, then confirm.</string>
-    <string name="map_placement_confirm">Confirm</string>
 
     <!-- Families / Create -->
     <string name="create_family">Create Family</string>
@@ -129,6 +153,7 @@
     <string name="profile_gallery">Gallery</string>
     <string name="profile_camera">Camera</string>
     <string name="profile_camera_permission_rationale">Camera access is needed to take your profile photo</string>
+    <string name="map_gallery_permission_rationale">Gallery permission is needed to pick photos</string>
     <string name="profile_location_sharing">Share My Location</string>
     <string name="profile_location_sharing_desc">Others can see your position on the map</string>
     <string name="app_version">Version %1$s</string>
@@ -176,6 +201,11 @@
     <string name="broadcaster_notification_channel_description">Keeps livestream active while app is backgrounded.</string>
     <string name="broadcaster_notification_title">Broadcast in progress</string>
     <string name="broadcaster_notification_text">Your camera and microphone are currently live.</string>
+
+    <string name="location_notification_channel_name">Location Sharing</string>
+    <string name="location_notification_channel_description">Keeps your location active while the app is backgrounded.</string>
+    <string name="location_notification_title">Location sharing is on</string>
+    <string name="location_notification_text">Your family can see your location.</string>
     <string name="broadcaster_mic_toggle_failed">Unable to change microphone state</string>
     <string name="broadcaster_already_live">Someone in this family is already broadcasting. Please wait until they end the stream.</string>
     <string name="broadcaster_viewers_count">Viewers: %1$d</string>
@@ -198,4 +228,17 @@
     <string name="livestream_interaction_unavailable">Interaction is available after stream is connected.</string>
     <string name="no_network_title">No Internet Connection</string>
     <string name="no_network_message">Please check your internet connection to continue using Nimons360.</string>
+
+    <!-- Share Family -->
+    <string name="share_family">Share Family</string>
+    <string name="share_qr">Share QR</string>
+    <string name="share_link">Share Link</string>
+    <string name="scan_to_join">Scan to join</string>
+    <string name="share_preparing">Preparing share…</string>
+
+    <!-- Deep Link Join -->
+    <string name="deep_link_join_title">Join family?</string>
+    <string name="deep_link_join_message">Are you sure you want to join %1$s?</string>
+    <string name="deep_link_already_member_title">Already a member</string>
+    <string name="deep_link_already_member_message">You are already in %1$s.</string>
 </resources>

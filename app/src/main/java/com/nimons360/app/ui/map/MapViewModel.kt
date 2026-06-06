@@ -14,6 +14,7 @@ import com.nimons360.app.util.LivePresenceManager
 import com.nimons360.app.util.LocationProvider
 import com.nimons360.app.util.NetworkObserver
 import com.nimons360.app.util.OrientationSensorManager
+import com.nimons360.app.util.PhotoStorageHelper
 import com.nimons360.app.util.PreferencesManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,7 @@ class MapViewModel @Inject constructor(
     private val favoriteLocationDao: FavoriteLocationDao,
     private val familyRepository: FamilyRepository,
     private val preferencesManager: PreferencesManager,
+    private val photoStorageHelper: PhotoStorageHelper,
 ) : ViewModel() {
 
     val currentLocation = locationProvider.location
@@ -150,7 +152,6 @@ class MapViewModel @Inject constructor(
     }
 
     fun onPermissionGranted() {
-        locationProvider.startUpdates()
         _uiState.value = MapUiState.Ready
     }
 
@@ -166,16 +167,63 @@ class MapViewModel @Inject constructor(
         _searchQuery.value = query
     }
 
-    fun saveFavoriteLocation(name: String, lat: Double, lng: Double) {
+    fun saveFavoriteLocation(
+        name: String,
+        lat: Double,
+        lng: Double,
+        description: String,
+        bitmaps: List<android.graphics.Bitmap>,
+    ) {
         viewModelScope.launch {
-            favoriteLocationDao.insert(
-                FavoriteLocationEntity(name = name, latitude = lat, longitude = lng)
+            // Insert first to get the auto-generated id
+            val entity = FavoriteLocationEntity(
+                name = name,
+                latitude = lat,
+                longitude = lng,
+                description = description,
+            )
+            favoriteLocationDao.insert(entity)
+            // Retrieve the inserted entity to get its real id, then save photos
+            val inserted = favoriteLocationDao.getLatest() ?: return@launch
+            if (bitmaps.isNotEmpty()) {
+                val paths = bitmaps.map { bmp ->
+                    photoStorageHelper.savePhoto(inserted.id, bmp)
+                }
+                favoriteLocationDao.update(inserted.copy(photoPaths = paths))
+            }
+        }
+    }
+
+    fun updateFavoriteLocation(
+        entity: FavoriteLocationEntity,
+        newName: String,
+        newLat: Double,
+        newLng: Double,
+        newDescription: String,
+        newBitmaps: List<android.graphics.Bitmap>,
+        keptPaths: List<String>,
+    ) {
+        viewModelScope.launch {
+            val removedPaths = entity.photoPaths - keptPaths.toSet()
+            photoStorageHelper.deletePhotos(removedPaths)
+            val newPaths = newBitmaps.map { bmp ->
+                photoStorageHelper.savePhoto(entity.id, bmp)
+            }
+            favoriteLocationDao.update(
+                entity.copy(
+                    name = newName,
+                    latitude = newLat,
+                    longitude = newLng,
+                    description = newDescription,
+                    photoPaths = keptPaths + newPaths,
+                )
             )
         }
     }
 
     fun deleteFavoriteLocation(entity: FavoriteLocationEntity) {
         viewModelScope.launch {
+            photoStorageHelper.deletePhotos(entity.photoPaths)
             favoriteLocationDao.delete(entity)
         }
     }
@@ -187,17 +235,13 @@ class MapViewModel @Inject constructor(
     private val _selectedPresence = MutableStateFlow<MemberPresence?>(null)
     val selectedPresence: StateFlow<MemberPresence?> = _selectedPresence.asStateFlow()
 
-    private val _isPlacementMode = MutableStateFlow(false)
-    val isPlacementMode: StateFlow<Boolean> = _isPlacementMode.asStateFlow()
-
-    fun setPlacementMode(active: Boolean) {
-        _isPlacementMode.value = active
-    }
-
     private val _selectedFavoriteLocation = MutableStateFlow<FavoriteLocationEntity?>(null)
     val selectedFavoriteLocation: StateFlow<FavoriteLocationEntity?> = _selectedFavoriteLocation.asStateFlow()
 
     fun setSelectedFavoriteLocation(entity: FavoriteLocationEntity?) {
         _selectedFavoriteLocation.value = entity
     }
+
+    val currentGpsLocation: android.location.Location?
+        get() = locationProvider.location.value
 }

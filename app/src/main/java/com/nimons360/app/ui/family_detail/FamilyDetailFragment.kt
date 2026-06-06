@@ -1,13 +1,16 @@
 package com.nimons360.app.ui.family_detail
 
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.os.bundleOf
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -29,13 +32,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -44,6 +52,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -64,32 +73,41 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.zIndex
+import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
 import coil.compose.AsyncImage
+import com.bumptech.glide.Glide
 import com.nimons360.app.R
 import com.nimons360.app.domain.model.FamilyDetail
 import com.nimons360.app.domain.model.FamilyMember
 import com.nimons360.app.ui.components.AvatarImage
 import com.nimons360.app.ui.theme.Nimons360Theme
+import com.nimons360.app.util.QrShareHelper
 import com.nimons360.app.util.toAvatarColor
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.DateFormatSymbols
 import java.util.Locale
 
@@ -114,9 +132,15 @@ class FamilyDetailFragment : Fragment() {
             val snackbarHostState = remember { SnackbarHostState() }
             var showJoinDialog by rememberSaveable { mutableStateOf(false) }
             var showLeaveDialog by rememberSaveable { mutableStateOf(false) }
+            var showDeepLinkJoinDialog by rememberSaveable { mutableStateOf(false) }
+            var showDeepLinkAlreadyMemberDialog by rememberSaveable { mutableStateOf(false) }
+            var deepLinkJoinCode by rememberSaveable { mutableStateOf<String?>(null) }
+            var deepLinkHandled by rememberSaveable { mutableStateOf(false) }
             var familyCodeInput by rememberSaveable { mutableStateOf("") }
             val clipboardManager = LocalClipboardManager.current
             val coroutineScope = rememberCoroutineScope()
+
+            var showShareSheet by rememberSaveable { mutableStateOf(false) }
 
             val showMainContent = !uiState.isLoading && uiState.family != null
             val contentAlpha by animateFloatAsState(
@@ -140,10 +164,32 @@ class FamilyDetailFragment : Fragment() {
                         is FamilyDetailEvent.ShowMessage -> snackbarHostState.showSnackbar(event.message)
                         is FamilyDetailEvent.JoinFamilySuccess -> {
                             showJoinDialog = false
+                            showDeepLinkJoinDialog = false
+                            deepLinkJoinCode = null
                             familyCodeInput = ""
                             snackbarHostState.showSnackbar(event.message)
                         }
                     }
+                }
+            }
+
+            // Deep-link prompt: join confirmation or already-member message.
+            LaunchedEffect(uiState.family, uiState.deepLinkFamilyCode) {
+                if (deepLinkHandled) return@LaunchedEffect
+                val family = uiState.family ?: return@LaunchedEffect
+
+                val code = uiState.deepLinkFamilyCode
+                if (!code.isNullOrBlank()) {
+                    deepLinkJoinCode = code
+                    showDeepLinkJoinDialog = true
+                    viewModel.consumeDeepLinkCode()
+                    deepLinkHandled = true
+                    return@LaunchedEffect
+                }
+
+                if (uiState.openedFromDeepLink && family.isMember) {
+                    showDeepLinkAlreadyMemberDialog = true
+                    deepLinkHandled = true
                 }
             }
 
@@ -235,6 +281,9 @@ class FamilyDetailFragment : Fragment() {
                                     ) {
                                         TopBar(
                                             onBack = { findNavController().navigateUp() },
+                                            onShare = if (family.isMember && !family.familyCode.isNullOrBlank()) {
+                                                { showShareSheet = true }
+                                            } else null,
                                             modifier = Modifier
                                                 .zIndex(10f)
                                                 .graphicsLayer {
@@ -454,6 +503,113 @@ class FamilyDetailFragment : Fragment() {
                             )
                         }
 
+                        if (showDeepLinkJoinDialog) {
+                            AlertDialog(
+                                onDismissRequest = {
+                                    if (!uiState.isSubmitting) showDeepLinkJoinDialog = false
+                                },
+                                shape = RoundedCornerShape(20.dp),
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                title = { Text(text = stringResource(R.string.deep_link_join_title)) },
+                                text = {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.deep_link_join_message,
+                                            uiState.family?.name ?: uiState.familyNameFallback,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            val code = deepLinkJoinCode ?: return@Button
+                                            viewModel.joinFamily(code, showErrorAsSnackbar = true)
+                                        },
+                                        enabled = deepLinkJoinCode != null && !uiState.isSubmitting,
+                                        shape = RoundedCornerShape(12.dp),
+                                    ) {
+                                        Text(text = stringResource(R.string.join))
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(
+                                        onClick = { showDeepLinkJoinDialog = false },
+                                        enabled = !uiState.isSubmitting,
+                                    ) {
+                                        Text(text = stringResource(R.string.cancel))
+                                    }
+                                }
+                            )
+                        }
+
+                        if (showDeepLinkAlreadyMemberDialog) {
+                            AlertDialog(
+                                onDismissRequest = { showDeepLinkAlreadyMemberDialog = false },
+                                shape = RoundedCornerShape(20.dp),
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                title = { Text(text = stringResource(R.string.deep_link_already_member_title)) },
+                                text = {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.deep_link_already_member_message,
+                                            uiState.family?.name ?: uiState.familyNameFallback,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = { showDeepLinkAlreadyMemberDialog = false }) {
+                                        Text(text = stringResource(android.R.string.ok))
+                                    }
+                                },
+                            )
+                        }
+
+                        val family = uiState.family
+                        if (showShareSheet && family != null && !family.familyCode.isNullOrBlank()) {
+                            val context = LocalContext.current
+                            val deepLink = "nimons360://family/${family.id}?code=${family.familyCode}"
+                            ShareFamilyBottomSheet(
+                                family = family,
+                                deepLink = deepLink,
+                                onDismiss = { showShareSheet = false },
+                                onShareLink = {
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, deepLink)
+                                    }
+                                    context.startActivity(
+                                        Intent.createChooser(intent, getString(R.string.share_family))
+                                    )
+                                    showShareSheet = false
+                                },
+                                onShareImage = { iconBmp, qrBmp ->
+                                    coroutineScope.launch {
+                                        val card = withContext(Dispatchers.IO) {
+                                            QrShareHelper.buildShareCard(
+                                                familyName = family.name,
+                                                iconBitmap = iconBmp,
+                                                qrBitmap = qrBmp,
+                                            )
+                                        }
+                                        val uri = withContext(Dispatchers.IO) {
+                                            QrShareHelper.saveToCacheAndGetUri(context, card, family.id)
+                                        }
+                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "image/png"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(
+                                            Intent.createChooser(intent, getString(R.string.share_family))
+                                        )
+                                        showShareSheet = false
+                                    }
+                                }
+                            )
+                        }
+
                         if (showLeaveDialog) {
                             AlertDialog(
                                 onDismissRequest = {
@@ -504,22 +660,44 @@ class FamilyDetailFragment : Fragment() {
     }
 
     @Composable
-    private fun TopBar(onBack: () -> Unit, modifier: Modifier = Modifier) {
-        Surface(
-            modifier = modifier,
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            shadowElevation = 2.dp
+    private fun TopBar(
+        onBack: () -> Unit,
+        onShare: (() -> Unit)? = null,
+        modifier: Modifier = Modifier,
+    ) {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.size(40.dp)
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                shadowElevation = 2.dp,
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_arrow_back),
-                    contentDescription = stringResource(R.string.back),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
+                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_arrow_back),
+                        contentDescription = stringResource(R.string.back),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+
+            if (onShare != null) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    shadowElevation = 2.dp,
+                ) {
+                    IconButton(onClick = onShare, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            imageVector = Icons.Outlined.Share,
+                            contentDescription = stringResource(R.string.share_family),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
             }
         }
     }
@@ -865,6 +1043,205 @@ class FamilyDetailFragment : Fragment() {
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun ShareFamilyBottomSheet(
+        family: FamilyDetail,
+        deepLink: String,
+        onDismiss: () -> Unit,
+        onShareLink: () -> Unit,
+        onShareImage: (iconBitmap: Bitmap?, qrBitmap: Bitmap) -> Unit,
+    ) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val coroutineScope = rememberCoroutineScope()
+        val context = LocalContext.current
+        val configuration = LocalConfiguration.current
+        val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val scrollState = rememberScrollState()
+        val appLogoBitmap = remember(context) { QrShareHelper.loadAppLogoBitmap(context) }
+
+        var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+        var iconBitmap by remember { mutableStateOf<Bitmap?>(null) }
+
+        // Generate QR + load icon on first composition
+        LaunchedEffect(deepLink) {
+            val (qr, icon) = withContext(Dispatchers.IO) {
+                val loadedIcon = runCatching {
+                    Glide.with(context).asBitmap().load(family.iconUrl).submit().get()
+                }.getOrNull()
+                val generatedQr = QrShareHelper.generateQrBitmap(
+                    deepLink,
+                    appLogoBitmap ?: loadedIcon,
+                )
+                generatedQr to loadedIcon
+            }
+            qrBitmap = qr
+            iconBitmap = icon
+        }
+
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 36.dp)
+                    .verticalScroll(scrollState),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(R.string.share_family),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                )
+
+                // Invite card preview
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        // Gradient header
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            colorResource(R.color.secondary_container),
+                                            colorResource(R.color.primary),
+                                        )
+                                    )
+                                )
+                                .padding(vertical = if (isLandscape) 16.dp else 24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(
+                                    if (isLandscape) 8.dp else 10.dp,
+                                ),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(76.dp),
+                                    ) {}
+                                    AsyncImage(
+                                        model = family.iconUrl,
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .size(68.dp)
+                                            .clip(CircleShape),
+                                    )
+                                }
+                                Text(
+                                    text = family.name,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = stringResource(R.string.scan_to_join),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.75f),
+                                )
+                            }
+                        }
+
+                        // QR code
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color.White)
+                                .padding(if (isLandscape) 14.dp else 20.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val bmp = qrBitmap
+                            if (bmp == null) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(48.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = stringResource(R.string.share_family),
+                                    modifier = Modifier.size(if (isLandscape) 160.dp else 200.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(if (isLandscape) 12.dp else 20.dp))
+
+                // Action buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val qr = qrBitmap ?: return@OutlinedButton
+                            onShareImage(iconBitmap, qr)
+                        },
+                        enabled = qrBitmap != null,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.share_qr),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+
+                    Button(
+                        onClick = onShareLink,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_send),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.share_link),
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     }
                 }

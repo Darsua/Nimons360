@@ -127,6 +127,9 @@ dependencies {
     // Image crop
     implementation(libs.ucrop)
 
+    // QR code generation 
+    implementation(libs.zxing.core)
+
     // Tests
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

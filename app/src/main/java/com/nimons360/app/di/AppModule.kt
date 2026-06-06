@@ -5,6 +5,7 @@ import com.nimons360.app.util.BatteryInfoProvider
 import com.nimons360.app.util.LocationProvider
 import com.nimons360.app.util.NetworkObserver
 import com.nimons360.app.util.OrientationSensorManager
+import com.nimons360.app.util.PhotoStorageHelper
 import com.nimons360.app.util.SessionManager
 import dagger.Module
 import dagger.Provides
@@ -44,4 +45,10 @@ object AppModule {
     fun provideLocationProvider(
         @ApplicationContext context: Context,
     ): LocationProvider = LocationProvider(context)
+
+    @Provides
+    @Singleton
+    fun providePhotoStorageHelper(
+        @ApplicationContext context: Context,
+    ): PhotoStorageHelper = PhotoStorageHelper(context)
 }

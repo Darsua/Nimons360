@@ -28,6 +28,8 @@ glide = "4.16.0"
 coroutines = "1.8.1"
 swipeRefreshLayout = "1.1.0"
 livekitAndroid = "2.24.1"
+ucrop = "2.2.8"
+zxing = "3.5.3"
 
 [libraries]
 # AndroidX Core
@@ -102,6 +104,12 @@ swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "swiperefre
 
 # LiveKit
 livekit-android = { group = "io.livekit", name = "livekit-android", version.ref = "livekitAndroid" }
+
+# Image Crop
+ucrop = { group = "com.github.yalantis", name = "ucrop", version.ref = "ucrop" }
+
+# QR Code
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

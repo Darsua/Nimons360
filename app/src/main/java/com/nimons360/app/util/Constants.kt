@@ -29,8 +29,6 @@ object Constants {
     const val MAP_DEFAULT_ZOOM = 15.0
     const val MAP_AUTOCENTER_ZOOM = 17.0
     const val MAP_MIN_ZOOM = 3.0
-    const val MAP_PLACEMENT_PANEL_MARGIN_BOTTOM_DP = 96
-    const val MAP_PLACEMENT_PANEL_MARGIN_BOTTOM_ACTIVE_DP = 16
     const val MAP_MAX_SCROLL_LAT = 85.0
     const val MAP_MAX_SCROLL_LNG = 180.0
     const val MAP_DEFAULT_LAT = -6.8915

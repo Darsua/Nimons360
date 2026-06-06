@@ -1,10 +1,12 @@
 package com.nimons360.app
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.activity.OnBackPressedCallback
@@ -19,8 +21,10 @@ import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.nimons360.app.databinding.ActivityMainBinding
 import com.nimons360.app.data.local.TokenManager
+import com.nimons360.app.service.LocationForegroundService
 import com.nimons360.app.util.NetworkObserver
 import com.nimons360.app.util.NetworkStatus
+import com.nimons360.app.util.PreferencesManager
 import com.nimons360.app.util.SessionEvent
 import com.nimons360.app.util.SessionManager
 import dagger.hilt.android.AndroidEntryPoint
@@ -36,8 +40,10 @@ class MainActivity : AppCompatActivity() {
     @Inject lateinit var sessionManager: SessionManager
     @Inject lateinit var networkObserver: NetworkObserver
     @Inject lateinit var tokenManager: TokenManager
+    @Inject lateinit var preferencesManager: PreferencesManager
     private var lastBackPressedAtMs: Long = 0L
     private var networkDialog: androidx.appcompat.app.AlertDialog? = null
+    private var pendingFamilyDeepLink: FamilyDeepLink? = null
 
     // Destinations where all chrome (bottom nav + FAB) is hidden
     private val noNavDestinations = setOf(
@@ -51,6 +57,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val initialDeepLink = parseFamilyDeepLink(intent)
+        if (initialDeepLink != null) {
+            pendingFamilyDeepLink = initialDeepLink
+            sanitizeIntentForNavHost()
+        }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -64,6 +75,7 @@ class MainActivity : AppCompatActivity() {
         setupBackNavigationBehavior()
         observeSessionEvents()
         observeNetworkStatus()
+        observeLocationSharing()
     }
 
     private fun setupBackNavigationBehavior() {
@@ -149,17 +161,94 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // On a fresh start (not config-change restore), skip login if already authenticated
-        if (isFirstStart && tokenManager.hasToken()) {
-            navController.navigate(
-                R.id.homeFragment,
-                null,
-                navOptions {
-                    popUpTo(R.id.loginFragment) { inclusive = true }
+        if (isFirstStart) {
+            val deepLink = pendingFamilyDeepLink ?: parseFamilyDeepLink(intent)
+            if (deepLink != null) {
+                if (tokenManager.hasToken()) {
+                    pendingFamilyDeepLink = null
+                    navigateToFamilyDeepLink(deepLink, clearLogin = true)
+                } else {
+                    pendingFamilyDeepLink = deepLink
                 }
-            )
+            } else if (tokenManager.hasToken()) {
+                navController.navigate(
+                    R.id.homeFragment,
+                    null,
+                    navOptions {
+                        popUpTo(R.id.loginFragment) { inclusive = true }
+                    }
+                )
+            }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+
+        val deepLink = parseFamilyDeepLink(intent) ?: return
+        pendingFamilyDeepLink = deepLink
+
+        if (tokenManager.hasToken() && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            handlePendingDeepLinkWhileLoggedIn()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        handlePendingDeepLinkWhileLoggedIn()
+    }
+
+    fun handlePendingDeepLinkAfterLogin(): Boolean {
+        val deepLink = pendingFamilyDeepLink ?: return false
+        pendingFamilyDeepLink = null
+        navigateToFamilyDeepLink(deepLink, clearLogin = true)
+        return true
+    }
+
+    private fun handlePendingDeepLinkWhileLoggedIn() {
+        val deepLink = pendingFamilyDeepLink ?: return
+        if (!tokenManager.hasToken()) return
+        pendingFamilyDeepLink = null
+        navigateToFamilyDeepLink(deepLink, clearLogin = false)
+    }
+
+    private fun navigateToFamilyDeepLink(deepLink: FamilyDeepLink, clearLogin: Boolean) {
+        val args = bundleOf(
+            "familyId" to deepLink.familyId,
+            "familyName" to "",
+            "familyCode" to (deepLink.familyCode ?: "")
+        )
+        navController.navigate(
+            R.id.familyDetailFragment,
+            args,
+            navOptions {
+                launchSingleTop = true
+                if (clearLogin) {
+                    popUpTo(R.id.loginFragment) { inclusive = true }
+                }
+            }
+        )
+    }
+
+    private fun parseFamilyDeepLink(intent: Intent?): FamilyDeepLink? {
+        val uri = intent?.data ?: return null
+        if (uri.scheme != "nimons360" || uri.host != "family") return null
+        val familyId = uri.pathSegments.firstOrNull()?.toIntOrNull() ?: return null
+        val code = uri.getQueryParameter("code")?.takeIf { it.isNotBlank() }
+        return FamilyDeepLink(familyId, code)
+    }
+
+    private fun sanitizeIntentForNavHost() {
+        val current = intent ?: return
+        val sanitized = Intent(current).apply { data = null }
+        setIntent(sanitized)
+    }
+
+    private data class FamilyDeepLink(
+        val familyId: Int,
+        val familyCode: String?,
+    )
 
     private fun alignCreateFabWithBottomNav() {
         val offset = (12 * resources.displayMetrics.density).toInt()
@@ -197,6 +286,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun observeLocationSharing() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                preferencesManager.isLocationSharingEnabled.collect { enabled ->
+                    if (!tokenManager.hasToken()) return@collect
+                    if (enabled) {
+                        startService(LocationForegroundService.createStartIntent(this@MainActivity))
+                    } else {
+                        startService(LocationForegroundService.createStopIntent(this@MainActivity))
+                    }
+                }
+            }
+        }
+    }
+
     private fun showNoNetworkDialog() {
         if (networkDialog?.isShowing == true) return
 
@@ -216,6 +320,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun navigateToLogin() {
+        startService(LocationForegroundService.createStopIntent(this))
         navController.navigate(
             R.id.loginFragment,
             null,

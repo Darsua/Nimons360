@@ -1,7 +1,9 @@
 package com.nimons360.app.ui.map
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
+import com.nimons360.app.service.LocationForegroundService
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -9,16 +11,14 @@ import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doOnTextChanged
 import androidx.fragment.app.Fragment
@@ -36,7 +36,6 @@ import com.nimons360.app.data.local.db.entity.FavoriteLocationEntity
 import com.nimons360.app.databinding.FragmentMapBinding
 import com.nimons360.app.domain.model.MemberPresence
 import com.nimons360.app.domain.model.MyFamily
-import com.nimons360.app.util.LocationProvider
 import com.nimons360.app.util.Constants
 import com.nimons360.app.util.OrientationSensorManager
 import kotlin.math.abs
@@ -62,7 +61,6 @@ class MapFragment : Fragment() {
     private val viewModel: MapViewModel by viewModels()
 
     @Inject lateinit var orientationSensorManager: OrientationSensorManager
-    @Inject lateinit var locationProvider: LocationProvider
 
     private val memberMarkers = mutableMapOf<Int, Marker>()
     private val favoriteMarkers = mutableMapOf<Int, Marker>()
@@ -76,10 +74,6 @@ class MapFragment : Fragment() {
     private var selfPhotoLoadingUrl: String? = null
     private var hasAutocentered = false
     private var lastArrowHeading = Float.NaN
-
-    private val placementBackCallback = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = exitPlacementMode()
-    }
 
     private val searchResultAdapter = SearchResultAdapter(
         onMemberClick = { presence ->
@@ -108,6 +102,7 @@ class MapFragment : Fragment() {
             permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true -> {
                 viewModel.onPermissionGranted()
                 initCurrentUserMarker()
+                ensureLocationServiceRunning()
             }
             shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) -> {
                 showPermissionRationale()
@@ -118,6 +113,12 @@ class MapFragment : Fragment() {
             }
         }
     }
+
+    private var pendingMarkLocationCallback: (() -> Unit)? = null
+
+    private val requestMediaPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ -> pendingMarkLocationCallback?.invoke().also { pendingMarkLocationCallback = null } }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -130,12 +131,11 @@ class MapFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, placementBackCallback)
         setupMap()
         setupSearch()
         setupFab()
         setupGpsBanner()
-        setupKeyboardInsets()
+        setupLongPressHint()
         checkAndRequestPermission()
         observeState()
     }
@@ -183,20 +183,13 @@ class MapFragment : Fragment() {
     private fun MapView.addMapEventsOverlay() {
         val receiver = object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint?) = false
-            override fun longPressHelper(p: GeoPoint?) = false
+            override fun longPressHelper(p: GeoPoint?): Boolean {
+                p ?: return false
+                openMarkLocationSheet(p.latitude, p.longitude, useCurrentLocation = false)
+                return true
+            }
         }
         overlays.add(MapEventsOverlay(receiver))
-    }
-
-    private fun setupKeyboardInsets() {
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-            if (viewModel.isPlacementMode.value) {
-                val imeHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-                val activeMargin = dpToPx(Constants.MAP_PLACEMENT_PANEL_MARGIN_BOTTOM_ACTIVE_DP)
-                setPanelBottomMargin(if (imeHeight > 0) imeHeight + activeMargin else activeMargin)
-            }
-            insets
-        }
     }
 
     private fun setupGpsBanner() {
@@ -261,69 +254,74 @@ class MapFragment : Fragment() {
             }
         }
 
-        binding.fabAddLocation.setOnClickListener { enterPlacementMode() }
+        binding.fabAddLocation.setOnClickListener {
+            val loc = viewModel.currentGpsLocation
+            openMarkLocationSheet(
+                lat = loc?.latitude ?: 0.0,
+                lng = loc?.longitude ?: 0.0,
+                useCurrentLocation = true,
+            )
+        }
+    }
 
-        binding.btnPlacementConfirm.setOnClickListener {
-            val name = binding.etPlacementName.text?.toString()?.trim().orEmpty()
-            if (name.isEmpty()) {
-                binding.tilPlacementName.error = getString(R.string.name_required)
-                return@setOnClickListener
+    private fun openMarkLocationSheet(lat: Double, lng: Double, useCurrentLocation: Boolean) {
+        val mediaPerms = buildList {
+            add(Manifest.permission.CAMERA)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.READ_MEDIA_IMAGES)
+            } else {
+                add(Manifest.permission.READ_EXTERNAL_STORAGE)
             }
-            binding.tilPlacementName.error = null
-            val crosshairX = binding.mapView.width / 2
-            val crosshairY = binding.cardPlacementPanel.top / 2
-            val geoPoint = binding.mapView.projection.fromPixels(crosshairX, crosshairY) as GeoPoint
-            viewModel.saveFavoriteLocation(name, geoPoint.latitude, geoPoint.longitude)
-            exitPlacementMode()
+        }.toTypedArray()
+
+        val allGranted = mediaPerms.all {
+            ContextCompat.checkSelfPermission(requireContext(), it) == PackageManager.PERMISSION_GRANTED
         }
 
-        binding.btnPlacementCancel.setOnClickListener { exitPlacementMode() }
-    }
+        val openSheet = {
+            MarkLocationBottomSheet.newInstance(lat, lng, useCurrentLocation)
+                .show(childFragmentManager, MarkLocationBottomSheet.TAG)
+        }
 
-    private fun enterPlacementMode() {
-        binding.etPlacementName.text?.clear()
-        binding.tilPlacementName.error = null
-        viewModel.setPlacementMode(true)
-    }
-
-    private fun exitPlacementMode() {
-        viewModel.setPlacementMode(false)
-    }
-
-    private fun applyPlacementModeViews(active: Boolean) {
-        placementBackCallback.isEnabled = active
-        if (active) {
-            activity?.findViewById<View>(R.id.bottom_navigation)?.isVisible = false
-            setPanelBottomMargin(dpToPx(Constants.MAP_PLACEMENT_PANEL_MARGIN_BOTTOM_ACTIVE_DP))
-            binding.cardPlacementPanel.isVisible = true
-            binding.fabRecenter.isVisible = false
-            binding.fabAddLocation.isVisible = false
-            binding.hsvFamilyFilters.isVisible = false
-            binding.searchBar.isVisible = false
-            binding.cardPlacementPanel.post {
-                if (!viewModel.isPlacementMode.value) return@post
-                val visibleCentreY = binding.cardPlacementPanel.top / 2f
-                val mapCentreY = binding.mapView.height / 2f
-                binding.ivCrosshair.translationY = visibleCentreY - mapCentreY
-                binding.ivCrosshair.isVisible = true
-            }
+        if (allGranted) {
+            openSheet()
         } else {
-            binding.ivCrosshair.translationY = 0f
-            binding.ivCrosshair.isVisible = false
-            binding.cardPlacementPanel.isVisible = false
-            setPanelBottomMargin(dpToPx(Constants.MAP_PLACEMENT_PANEL_MARGIN_BOTTOM_DP))
-            binding.fabRecenter.isVisible = true
-            binding.fabAddLocation.isVisible = true
-            binding.hsvFamilyFilters.isVisible = true
-            binding.searchBar.isVisible = true
-            activity?.findViewById<View>(R.id.bottom_navigation)?.isVisible = true
+            pendingMarkLocationCallback = openSheet
+            requestMediaPermissionLauncher.launch(mediaPerms)
         }
     }
 
-    private fun setPanelBottomMargin(px: Int) {
-        (binding.cardPlacementPanel.layoutParams as? ViewGroup.MarginLayoutParams)
-            ?.bottomMargin = px
-        binding.cardPlacementPanel.requestLayout()
+    private fun setupLongPressHint() {
+        val prefs = requireContext().getSharedPreferences("map_prefs", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("hint_long_press_shown", false)) return
+
+        binding.cardLongPressHint.isVisible = true
+        binding.cardLongPressHint.postDelayed({ dismissHint() }, 4000)
+        binding.btnDismissHint.setOnClickListener { dismissHint() }
+    }
+
+    private fun dismissHint() {
+        if (!isAdded || _binding == null) return
+        binding.cardLongPressHint.animate()
+            .alpha(0f)
+            .setDuration(300)
+            .withEndAction {
+                if (_binding != null) binding.cardLongPressHint.isVisible = false
+            }
+            .start()
+        requireContext()
+            .getSharedPreferences("map_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("hint_long_press_shown", true)
+            .apply()
+    }
+
+    private fun ensureLocationServiceRunning() {
+        if (viewModel.isLocationSharingEnabled.value) {
+            requireContext().startService(
+                LocationForegroundService.createStartIntent(requireContext())
+            )
+        }
     }
 
     private fun checkAndRequestPermission() {
@@ -360,7 +358,6 @@ class MapFragment : Fragment() {
     private fun observeState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { viewModel.isPlacementMode.collect { applyPlacementModeViews(it) } }
                 launch { viewModel.currentLocation.collect { onLocationChanged() } }
                 launch { viewModel.compassHeading.collect { heading -> updateUserMarkerHeading(heading) } }
                 launch {
@@ -583,20 +580,30 @@ class MapFragment : Fragment() {
         staleIds.forEach { id -> binding.mapView.overlays.remove(favoriteMarkers.remove(id)) }
 
         locations.forEach { entity ->
-            if (favoriteMarkers.containsKey(entity.id)) return@forEach
-            val marker = Marker(binding.mapView).apply {
-                position = GeoPoint(entity.latitude, entity.longitude)
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                icon = BitmapDrawable(resources, createFavoriteBitmap())
-                title = entity.name
-                setOnMarkerClickListener { _, _ ->
+            val existing = favoriteMarkers[entity.id]
+            if (existing != null) {
+                existing.position = GeoPoint(entity.latitude, entity.longitude)
+                existing.title = entity.name
+                existing.setOnMarkerClickListener { _, _ ->
                     viewModel.setSelectedFavoriteLocation(entity)
                     FavoriteLocationBottomSheet().show(childFragmentManager, FavoriteLocationBottomSheet.TAG)
                     true
                 }
+            } else {
+                val marker = Marker(binding.mapView).apply {
+                    position = GeoPoint(entity.latitude, entity.longitude)
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    icon = BitmapDrawable(resources, createFavoriteBitmap())
+                    title = entity.name
+                    setOnMarkerClickListener { _, _ ->
+                        viewModel.setSelectedFavoriteLocation(entity)
+                        FavoriteLocationBottomSheet().show(childFragmentManager, FavoriteLocationBottomSheet.TAG)
+                        true
+                    }
+                }
+                binding.mapView.overlays.add(marker)
+                favoriteMarkers[entity.id] = marker
             }
-            binding.mapView.overlays.add(marker)
-            favoriteMarkers[entity.id] = marker
         }
 
         binding.mapView.invalidate()
@@ -781,23 +788,22 @@ class MapFragment : Fragment() {
         super.onResume()
         binding.mapView.onResume()
         orientationSensorManager.register()
-        if (hasLocationPermission()) viewModel.onPermissionGranted()
+        if (hasLocationPermission()) {
+            viewModel.onPermissionGranted()
+            ensureLocationServiceRunning()
+        }
     }
 
     override fun onPause() {
         super.onPause()
         binding.mapView.onPause()
         orientationSensorManager.unregister()
-        locationProvider.stopUpdates()
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
         binding.mapView.onDetach()
         _binding = null
-        if (viewModel.isPlacementMode.value) {
-            activity?.findViewById<View>(R.id.bottom_navigation)?.isVisible = true
-        }
         hasAutocentered = false
         lastArrowHeading = Float.NaN
     }
