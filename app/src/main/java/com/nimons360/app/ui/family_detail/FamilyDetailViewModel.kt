@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nimons360.app.data.repository.FamilyRepository
+import com.nimons360.app.data.repository.LivestreamRepository
+import com.nimons360.app.data.repository.NotificationRepository
 import com.nimons360.app.data.repository.UserRepository
 import com.nimons360.app.util.LivePresenceManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -13,18 +15,21 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class FamilyDetailViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val familyRepository: FamilyRepository,
+    private val livestreamRepository: LivestreamRepository,
     private val userRepository: UserRepository,
+    private val notificationRepository: NotificationRepository,
     private val livePresenceManager: LivePresenceManager,
-    savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    private val familyId: Int = checkNotNull(savedStateHandle["familyId"])
+    val familyId: Int = requireNotNull(savedStateHandle["familyId"])
     private val familyNameFallback: String = savedStateHandle["familyName"] ?: "Family"
     private val incomingFamilyCode: String? =
         savedStateHandle.get<String>("familyCode")?.takeIf { it.isNotBlank() }
@@ -163,6 +168,34 @@ class FamilyDetailViewModel @Inject constructor(
                     )
                 }
             )
+        }
+    }
+
+    fun sendGreeting(targetUserId: Int, message: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true) }
+            notificationRepository.sendGreetingToFamilyMember(familyId, targetUserId, message)
+                .onSuccess {
+                    _events.emit(FamilyDetailEvent.ShowMessage("Greeting sent!"))
+                }
+                .onFailure { error ->
+                    _events.emit(FamilyDetailEvent.ShowMessage(error.message ?: "Failed to send greeting"))
+                }
+            _uiState.update { it.copy(isSubmitting = false) }
+        }
+    }
+
+    fun sendBroadcastMessage(message: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true) }
+            notificationRepository.sendFamilyNotification(familyId, message)
+                .onSuccess {
+                    _events.emit(FamilyDetailEvent.ShowMessage("Broadcast sent!"))
+                }
+                .onFailure { error ->
+                    _events.emit(FamilyDetailEvent.ShowMessage(error.message ?: "Failed to send broadcast"))
+                }
+            _uiState.update { it.copy(isSubmitting = false) }
         }
     }
 
