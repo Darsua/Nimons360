@@ -28,6 +28,10 @@ glide = "4.16.0"
 coroutines = "1.8.1"
 swipeRefreshLayout = "1.1.0"
 livekitAndroid = "2.24.1"
+googleServices = "4.4.2"
+firebaseBom = "33.1.2"
+ucrop = "2.2.11"
+zxing = "3.5.3"
 
 [libraries]
 # AndroidX Core
@@ -103,6 +107,16 @@ swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "swiperefre
 # LiveKit
 livekit-android = { group = "io.livekit", name = "livekit-android", version.ref = "livekitAndroid" }
 
+# Firebase
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
+
+# Image crop
+ucrop = { group = "com.github.yalantis", name = "ucrop", version.ref = "ucrop" }
+
+# QR code generation
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
+
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
@@ -110,3 +124,4 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 navigation-safeargs = { id = "androidx.navigation.safeargs.kotlin", version.ref = "navigation" }
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }

@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
     alias(libs.plugins.navigation.safeargs)
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -19,7 +20,7 @@ android {
         if (rawLivekitTokensBaseUrl.endsWith("/")) rawLivekitTokensBaseUrl else "$rawLivekitTokensBaseUrl/"
 
     defaultConfig {
-        applicationId = "com.nimons360.app"
+        applicationId = "com.labpro.mad"
         minSdk = 30
         targetSdk = 35
         versionCode = 1
@@ -117,9 +118,14 @@ dependencies {
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
 
     // LiveKit
     implementation(libs.livekit.android)
+
+    // Firebase
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     // SwipeRefreshLayout
     implementation(libs.swiperefreshlayout)
