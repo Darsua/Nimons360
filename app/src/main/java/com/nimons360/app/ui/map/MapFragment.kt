@@ -17,6 +17,7 @@ import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
@@ -30,6 +31,7 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
 import com.google.android.material.chip.Chip
+import com.google.android.material.search.SearchView
 import com.google.android.material.snackbar.Snackbar
 import com.nimons360.app.R
 import com.nimons360.app.data.local.db.entity.FavoriteLocationEntity
@@ -38,10 +40,12 @@ import com.nimons360.app.domain.model.MemberPresence
 import com.nimons360.app.domain.model.MyFamily
 import com.nimons360.app.util.Constants
 import com.nimons360.app.util.OrientationSensorManager
-import kotlin.math.abs
 import com.nimons360.app.util.toAvatarColor
 import dagger.hilt.android.AndroidEntryPoint
+import kotlin.math.abs
+import kotlin.math.max
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -65,7 +69,10 @@ class MapFragment : Fragment() {
     private val favoriteMarkers = mutableMapOf<Int, Marker>()
     private val memberPhotoBitmaps = mutableMapOf<Int, Bitmap>()
     private val memberPhotoUrls = mutableMapOf<Int, String>()
+    private val memberPhotoBitmapUrls = mutableMapOf<Int, String>()
     private val memberPhotoLoadingUrls = mutableMapOf<Int, String>()
+    private val latestMemberPresences = mutableMapOf<Int, MemberPresence>()
+    private val renderedMemberStates = mutableMapOf<Int, MemberMarkerRenderState>()
     private var currentUserMarker: Marker? = null
     private var selfPresenceSnapshot: MemberPresence? = null
     private var selfPhotoBitmap: Bitmap? = null
@@ -75,7 +82,9 @@ class MapFragment : Fragment() {
     private var lastArrowHeading = Float.NaN
 
     private val searchResultAdapter = SearchResultAdapter(
-        onMemberClick = { presence ->
+        onMemberClick = memberClick@{ userId ->
+            val presence = viewModel.visiblePresences.value[userId]
+                ?: return@memberClick
             binding.searchView.hide()
             binding.searchBar.setText(presence.fullName)
             binding.mapView.controller.animateTo(GeoPoint(presence.latitude, presence.longitude))
@@ -87,6 +96,14 @@ class MapFragment : Fragment() {
             binding.searchBar.setText(entity.name)
             binding.mapView.controller.animateTo(GeoPoint(entity.latitude, entity.longitude))
         },
+    )
+
+    private data class MemberMarkerRenderState(
+        val latitude: Double,
+        val longitude: Double,
+        val renderedRotation: Float,
+        val fullName: String,
+        val photoBitmapUrl: String?,
     )
 
     private val locationPermissions = arrayOf(
@@ -160,7 +177,20 @@ class MapFragment : Fragment() {
     private fun setupSearch() {
         binding.rvSearchResults.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(requireContext())
         binding.rvSearchResults.adapter = searchResultAdapter
+        binding.rvSearchResults.itemAnimator = null
         binding.searchView.setupWithSearchBar(binding.searchBar)
+        val searchBackCallback = object : OnBackPressedCallback(binding.searchView.isShowing) {
+            override fun handleOnBackPressed() {
+                binding.searchView.hide()
+            }
+        }
+        requireActivity().onBackPressedDispatcher.addCallback(
+            viewLifecycleOwner,
+            searchBackCallback,
+        )
+        binding.searchView.addTransitionListener { _, _, newState ->
+            searchBackCallback.isEnabled = newState != SearchView.TransitionState.HIDDEN
+        }
         viewModel.searchQuery.value.takeIf { it.isNotBlank() }?.let {
             binding.searchBar.setText(it)
         }
@@ -356,6 +386,7 @@ class MapFragment : Fragment() {
         currentUserMarker = marker
     }
 
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
     private fun observeState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -383,21 +414,28 @@ class MapFragment : Fragment() {
                 launch { viewModel.isLocationSharingEnabled.collect { enabled ->
                     binding.bannerLocationSharingOff.isVisible = !enabled
                 } }
-                launch { viewModel.visiblePresences.collect { updateMemberMarkers(it) } }
+                launch {
+                    viewModel.visiblePresences
+                        .sample(Constants.MAP_RENDER_INTERVAL_MS)
+                        .collect { updateMemberMarkers(it) }
+                }
                 launch { viewModel.myFamilies.collect { buildFamilyChips(it) } }
                 launch { viewModel.favoriteLocations.collect { updateFavoriteMarkers(it) } }
                 launch {
                     combine(viewModel.searchResults, viewModel.searchQuery) { results, query ->
                         Pair(results, query)
                     }.collect { (results, query) ->
-                        val isSearchActive = query.isNotBlank()
                         val hasResults = results.isNotEmpty()
-                        binding.rvSearchResults.isVisible = isSearchActive && hasResults
-                        binding.tvNoSearchResults.isVisible = isSearchActive && !hasResults
-                        if (isSearchActive && !hasResults) {
-                            binding.tvNoSearchResults.text = getString(R.string.map_no_results_found, query)
+                        binding.rvSearchResults.isVisible = hasResults
+                        binding.tvNoSearchResults.isVisible = !hasResults
+                        if (!hasResults) {
+                            binding.tvNoSearchResults.text = if (query.isBlank()) {
+                                getString(R.string.map_no_search_items)
+                            } else {
+                                getString(R.string.map_no_results_found, query)
+                            }
                         }
-                        searchResultAdapter.submitList(if (isSearchActive) results else emptyList())
+                        searchResultAdapter.submitList(results)
                     }
                 }
             }
@@ -440,9 +478,12 @@ class MapFragment : Fragment() {
 
     private fun loadSelfPhoto(photoUrl: String) {
         selfPhotoLoadingUrl = photoUrl
+        val avatarDiameter = dpToPx(Constants.MAP_PIN_CIRCLE_RADIUS_DP * 2)
         Glide.with(this)
             .asBitmap()
             .load(photoUrl)
+            .override(avatarDiameter, avatarDiameter)
+            .centerCrop()
             .into(object : CustomTarget<Bitmap>() {
                 override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
                     if (selfPhotoLoadingUrl == photoUrl) selfPhotoLoadingUrl = null
@@ -457,76 +498,119 @@ class MapFragment : Fragment() {
     }
 
     private fun updateMemberMarkers(presences: Map<Int, MemberPresence>) {
+        latestMemberPresences.clear()
+        latestMemberPresences.putAll(presences)
+
+        var mapChanged = false
         val staleIds = memberMarkers.keys - presences.keys
         staleIds.forEach { id ->
             binding.mapView.overlays.remove(memberMarkers.remove(id))
             memberPhotoBitmaps.remove(id)
             memberPhotoUrls.remove(id)
+            memberPhotoBitmapUrls.remove(id)
             memberPhotoLoadingUrls.remove(id)
+            renderedMemberStates.remove(id)
+            mapChanged = true
         }
 
         presences.forEach { (userId, presence) ->
             val latestPhotoUrl = presence.profileImageUrl
             if (memberPhotoUrls[userId] != latestPhotoUrl) {
-                memberPhotoBitmaps.remove(userId)
                 if (latestPhotoUrl.isNullOrBlank()) {
                     memberPhotoUrls.remove(userId)
+                    memberPhotoBitmaps.remove(userId)
+                    memberPhotoBitmapUrls.remove(userId)
                 } else {
                     memberPhotoUrls[userId] = latestPhotoUrl
                 }
             }
 
-            val color = presence.fullName.toAvatarColor()
-            val photo = memberPhotoBitmaps[userId]
-            val drawInner = buildDrawInner(presence, photo)
-
-            val existing = memberMarkers[userId]
-            if (existing != null) {
-                existing.position = GeoPoint(presence.latitude, presence.longitude)
-                existing.icon = BitmapDrawable(resources, createPinBitmap(color, presence.rotation, drawInner))
-            } else {
-                val marker = Marker(binding.mapView).apply {
-                    position = GeoPoint(presence.latitude, presence.longitude)
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                    icon = BitmapDrawable(resources, createPinBitmap(color, presence.rotation, drawInner))
-                    setOnMarkerClickListener { _, _ ->
-                        viewModel.setSelectedPresence(presence)
-                        MemberInfoBottomSheet().show(childFragmentManager, MemberInfoBottomSheet.TAG)
-                        true
+            val previousState = renderedMemberStates[userId]
+            val marker = memberMarkers[userId] ?: Marker(binding.mapView).apply {
+                position = GeoPoint(presence.latitude, presence.longitude)
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                setOnMarkerClickListener { _, _ ->
+                    latestMemberPresences[userId]?.let { latestPresence ->
+                        viewModel.setSelectedPresence(latestPresence)
+                        MemberInfoBottomSheet().show(
+                            childFragmentManager,
+                            MemberInfoBottomSheet.TAG,
+                        )
                     }
+                    true
                 }
-                binding.mapView.overlays.add(marker)
-                memberMarkers[userId] = marker
+            }.also { newMarker ->
+                memberMarkers[userId] = newMarker
+                binding.mapView.overlays.add(newMarker)
+                mapChanged = true
             }
 
-            if (!presence.profileImageUrl.isNullOrBlank()
-                && photo == null
-                && memberPhotoLoadingUrls[userId] != presence.profileImageUrl
+            val positionChanged = previousState == null ||
+                previousState.latitude != presence.latitude ||
+                previousState.longitude != presence.longitude
+            if (positionChanged) {
+                marker.position = GeoPoint(presence.latitude, presence.longitude)
+                mapChanged = true
+            }
+
+            val loadedPhotoUrl = memberPhotoBitmapUrls[userId]
+            val iconChanged = previousState == null ||
+                previousState.fullName != presence.fullName ||
+                previousState.photoBitmapUrl != loadedPhotoUrl ||
+                headingDifference(previousState.renderedRotation, presence.rotation) >=
+                    Constants.MAP_PIN_ARROW_HEADING_THRESHOLD_DEG
+            val renderedRotation = if (iconChanged) {
+                marker.icon = createMemberMarkerDrawable(userId, presence)
+                mapChanged = true
+                presence.rotation
+            } else {
+                previousState.renderedRotation
+            }
+            renderedMemberStates[userId] = MemberMarkerRenderState(
+                latitude = presence.latitude,
+                longitude = presence.longitude,
+                renderedRotation = renderedRotation,
+                fullName = presence.fullName,
+                photoBitmapUrl = loadedPhotoUrl,
+            )
+
+            if (!latestPhotoUrl.isNullOrBlank() &&
+                memberPhotoBitmapUrls[userId] != latestPhotoUrl &&
+                memberPhotoLoadingUrls[userId] != latestPhotoUrl
             ) {
-                loadMemberPhoto(userId, presence.profileImageUrl)
+                loadMemberPhoto(userId, latestPhotoUrl)
             }
         }
 
-        binding.mapView.invalidate()
+        if (mapChanged) binding.mapView.invalidate()
     }
 
-    private fun buildDrawInner(
+    private fun createMemberMarkerDrawable(
+        userId: Int,
         presence: MemberPresence,
-        photo: Bitmap?,
-    ): (Canvas, Paint, Float, Float, Float) -> Unit {
-        return if (photo != null) {
+    ): BitmapDrawable {
+        val color = presence.fullName.toAvatarColor()
+        val photo = memberPhotoBitmaps[userId]
+        val drawInner: (Canvas, Paint, Float, Float, Float) -> Unit = if (photo != null) {
             { canvas, _, cx, cy, cr -> drawPhotoInner(canvas, photo, cx, cy, cr) }
         } else {
             val initial = presence.fullName.firstOrNull()?.uppercaseChar() ?: '?'
             { canvas, paint, cx, cy, cr -> drawLetterInner(canvas, paint, cx, cy, cr, initial) }
         }
+        return BitmapDrawable(
+            resources,
+            createPinBitmap(color, presence.rotation, drawInner),
+        )
     }
 
     private fun loadMemberPhoto(userId: Int, photoUrl: String) {
         memberPhotoLoadingUrls[userId] = photoUrl
+        val avatarDiameter = dpToPx(Constants.MAP_PIN_CIRCLE_RADIUS_DP * 2)
         Glide.with(this)
             .asBitmap()
             .load(photoUrl)
+            .override(avatarDiameter, avatarDiameter)
+            .centerCrop()
             .into(object : CustomTarget<Bitmap>() {
                 override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
                     if (memberPhotoLoadingUrls[userId] == photoUrl) {
@@ -534,14 +618,16 @@ class MapFragment : Fragment() {
                     }
                     if (memberPhotoUrls[userId] != photoUrl) return
                     memberPhotoBitmaps[userId] = resource
-                    val presence = viewModel.visiblePresences.value[userId] ?: return
+                    memberPhotoBitmapUrls[userId] = photoUrl
+                    val presence = latestMemberPresences[userId] ?: return
                     val marker = memberMarkers[userId] ?: return
-                    val color = presence.fullName.toAvatarColor()
-                    marker.icon = BitmapDrawable(
-                        resources,
-                        createPinBitmap(color, presence.rotation) { canvas, _, cx, cy, cr ->
-                            drawPhotoInner(canvas, resource, cx, cy, cr)
-                        }
+                    marker.icon = createMemberMarkerDrawable(userId, presence)
+                    renderedMemberStates[userId] = MemberMarkerRenderState(
+                        latitude = presence.latitude,
+                        longitude = presence.longitude,
+                        renderedRotation = presence.rotation,
+                        fullName = presence.fullName,
+                        photoBitmapUrl = photoUrl,
                     )
                     binding.mapView.invalidate()
                 }
@@ -555,32 +641,29 @@ class MapFragment : Fragment() {
     }
 
     private fun drawPhotoInner(canvas: Canvas, photo: Bitmap, cx: Float, cy: Float, cr: Float) {
-        val diameter = (cr * 2).toInt().coerceAtLeast(1)
-        val square = if (photo.width != photo.height) {
-            val cropSize = minOf(photo.width, photo.height)
-            val cropLeft = (photo.width - cropSize) / 2
-            val cropTop = (photo.height - cropSize) / 2
-            Bitmap.createBitmap(photo, cropLeft, cropTop, cropSize, cropSize)
-        } else {
-            photo
-        }
-        val scaled = if (square.width != diameter || square.height != diameter) {
-            Bitmap.createScaledBitmap(square, diameter, diameter, true)
-        } else {
-            square
-        }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = android.graphics.BitmapShader(
-                scaled,
+                photo,
                 android.graphics.Shader.TileMode.CLAMP,
                 android.graphics.Shader.TileMode.CLAMP,
             ).also { shader ->
                 val matrix = android.graphics.Matrix()
-                matrix.setTranslate(cx - cr, cy - cr)
+                val targetDiameter = cr * 2f
+                val scale = max(targetDiameter / photo.width, targetDiameter / photo.height)
+                matrix.setScale(scale, scale)
+                matrix.postTranslate(
+                    cx - photo.width * scale / 2f,
+                    cy - photo.height * scale / 2f,
+                )
                 shader.setLocalMatrix(matrix)
             }
         }
         canvas.drawCircle(cx, cy, cr, paint)
+    }
+
+    private fun headingDifference(first: Float, second: Float): Float {
+        val delta = abs(first - second) % 360f
+        return minOf(delta, 360f - delta)
     }
 
     private fun updateFavoriteMarkers(locations: List<FavoriteLocationEntity>) {
@@ -810,10 +893,24 @@ class MapFragment : Fragment() {
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
+        binding.rvSearchResults.adapter = null
         binding.mapView.onDetach()
+        memberMarkers.clear()
+        favoriteMarkers.clear()
+        memberPhotoBitmaps.clear()
+        memberPhotoUrls.clear()
+        memberPhotoBitmapUrls.clear()
+        memberPhotoLoadingUrls.clear()
+        latestMemberPresences.clear()
+        renderedMemberStates.clear()
+        currentUserMarker = null
+        selfPresenceSnapshot = null
+        selfPhotoBitmap = null
+        selfPhotoUrl = null
+        selfPhotoLoadingUrl = null
         _binding = null
         hasAutocentered = false
         lastArrowHeading = Float.NaN
+        super.onDestroyView()
     }
 }

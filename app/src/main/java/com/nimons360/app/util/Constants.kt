@@ -21,6 +21,7 @@ object Constants {
     const val WS_CLEANUP_INTERVAL_MS = 1000L
     const val WS_RECONNECT_DELAY_MS = 1500L
 
+    const val MAP_RENDER_INTERVAL_MS = 200L
     const val MAP_PIN_CIRCLE_RADIUS_DP = 18
     const val MAP_PIN_ARROW_HEIGHT_DP = 16
     const val MAP_PIN_ARROW_HALF_WIDTH_DP = 5

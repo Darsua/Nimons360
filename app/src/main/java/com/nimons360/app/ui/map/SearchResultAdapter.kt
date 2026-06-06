@@ -2,6 +2,7 @@ package com.nimons360.app.ui.map
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import com.bumptech.glide.Glide
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -9,11 +10,10 @@ import com.nimons360.app.data.local.db.entity.FavoriteLocationEntity
 import com.nimons360.app.databinding.ItemSearchResultHeaderBinding
 import com.nimons360.app.databinding.ItemSearchResultLocationBinding
 import com.nimons360.app.databinding.ItemSearchResultMemberBinding
-import com.nimons360.app.domain.model.MemberPresence
-import com.nimons360.app.util.loadAvatar
+import com.nimons360.app.util.makeAvatarDrawable
 
 class SearchResultAdapter(
-    private val onMemberClick: (MemberPresence) -> Unit,
+    private val onMemberClick: (Int) -> Unit,
     private val onLocationClick: (FavoriteLocationEntity) -> Unit,
 ) : ListAdapter<SearchResult, RecyclerView.ViewHolder>(DiffCallback) {
 
@@ -29,11 +29,30 @@ class SearchResultAdapter(
         private val binding: ItemSearchResultMemberBinding,
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: SearchResult.Member) {
-            val presence = item.presence
-            binding.ivAvatar.loadAvatar(presence.fullName, presence.profileImageUrl)
-            binding.tvName.text = presence.fullName
-            binding.tvEmail.text = presence.email.ifBlank { "-" }
-            binding.root.setOnClickListener { onMemberClick(presence) }
+            val member = item.member
+            val imageView = binding.ivAvatar
+            val sizePx = imageView.layoutParams.width.coerceAtLeast(1)
+            val fallback = imageView.context.makeAvatarDrawable(member.fullName, sizePx)
+            val previousDrawable = imageView.drawable
+                .takeIf { imageView.tag == member.userId }
+                ?: fallback
+
+            imageView.tag = member.userId
+            if (member.profileImageUrl.isNullOrBlank()) {
+                Glide.with(imageView).clear(imageView)
+                imageView.setImageDrawable(fallback)
+            } else {
+                Glide.with(imageView)
+                    .load(member.profileImageUrl)
+                    .circleCrop()
+                    .placeholder(previousDrawable)
+                    .error(fallback)
+                    .dontAnimate()
+                    .into(imageView)
+            }
+            binding.tvName.text = member.fullName
+            binding.tvEmail.text = member.email.ifBlank { "-" }
+            binding.root.setOnClickListener { onMemberClick(member.userId) }
         }
     }
 
@@ -78,7 +97,7 @@ class SearchResultAdapter(
     private object DiffCallback : DiffUtil.ItemCallback<SearchResult>() {
         override fun areItemsTheSame(a: SearchResult, b: SearchResult) = when {
             a is SearchResult.Header && b is SearchResult.Header -> a.label == b.label
-            a is SearchResult.Member && b is SearchResult.Member -> a.presence.userId == b.presence.userId
+            a is SearchResult.Member && b is SearchResult.Member -> a.member.userId == b.member.userId
             a is SearchResult.Location && b is SearchResult.Location -> a.entity.id == b.entity.id
             else -> false
         }

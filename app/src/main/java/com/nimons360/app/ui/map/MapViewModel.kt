@@ -119,21 +119,40 @@ class MapViewModel @Inject constructor(
         favoriteLocations,
         _searchQuery,
     ) { presences, locations, query ->
-        if (query.isBlank()) return@combine emptyList()
-        val matchedMembers = presences.values.filter { p ->
-            p.fullName.contains(query, ignoreCase = true) || p.email.contains(query, ignoreCase = true)
-        }
-        val matchedLocations = locations.filter { l ->
-            l.name.contains(query, ignoreCase = true)
-        }
+        val normalizedQuery = query.trim()
+        val matchedMembers = presences.values
+            .asSequence()
+            .filter { presence ->
+                normalizedQuery.isBlank() ||
+                    presence.fullName.contains(normalizedQuery, ignoreCase = true) ||
+                    presence.email.contains(normalizedQuery, ignoreCase = true)
+            }
+            .map { presence ->
+                SearchMember(
+                    userId = presence.userId,
+                    fullName = presence.fullName,
+                    email = presence.email,
+                    profileImageUrl = presence.profileImageUrl,
+                )
+            }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.fullName })
+            .toList()
+        val matchedLocations = locations
+            .asSequence()
+            .filter { location ->
+                normalizedQuery.isBlank() ||
+                    location.name.contains(normalizedQuery, ignoreCase = true)
+            }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            .toList()
         buildList {
             if (matchedMembers.isNotEmpty()) {
                 add(SearchResult.Header("Members"))
-                matchedMembers.forEach { add(SearchResult.Member(it)) }
+                matchedMembers.forEach { member -> add(SearchResult.Member(member)) }
             }
             if (matchedLocations.isNotEmpty()) {
                 add(SearchResult.Header("Saved Locations"))
-                matchedLocations.forEach { add(SearchResult.Location(it)) }
+                matchedLocations.forEach { location -> add(SearchResult.Location(location)) }
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
