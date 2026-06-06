@@ -1,18 +1,18 @@
 package com.nimons360.app.ui.livestream.broadcast
 
-import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.nimons360.app.databinding.ItemLivestreamViewerBinding
-import com.nimons360.app.util.toAvatarColor
+import com.nimons360.app.util.loadAvatar
 
 data class LivestreamViewerItem(
     val identity: String,
     val displayName: String,
     val secondaryText: String? = null,
+    val profileImageUrl: String? = null,
 )
 
 class LivestreamViewerAdapter : ListAdapter<LivestreamViewerItem, LivestreamViewerAdapter.ViewerViewHolder>(DiffCallback) {
@@ -36,13 +36,7 @@ class LivestreamViewerAdapter : ListAdapter<LivestreamViewerItem, LivestreamView
 
         fun bind(item: LivestreamViewerItem) {
             val source = item.displayName.ifBlank { item.identity }
-            val initial = source.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-
-            binding.tvAvatar.text = initial
-            binding.tvAvatar.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(source.toAvatarColor())
-            }
+            binding.ivAvatar.loadAvatar(source, item.profileImageUrl)
             binding.tvName.text = source
 
             val secondary = item.secondaryText.orEmpty().trim()

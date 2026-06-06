@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nimons360.app.data.repository.FamilyRepository
 import com.nimons360.app.data.repository.UserRepository
+import com.nimons360.app.domain.model.FamilyDetail
+import com.nimons360.app.domain.model.User
 import com.nimons360.app.util.LivePresenceManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -38,6 +40,7 @@ class FamilyDetailViewModel @Inject constructor(
 
     init {
         observeLiveState()
+        observeCurrentUser()
         livePresenceManager.start()
         loadFamilyDetail()
     }
@@ -59,18 +62,18 @@ class FamilyDetailViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
 
             val familyResult = familyRepository.getFamilyDetail(familyId)
-            val currentUserId = userRepository.getMe().getOrNull()?.id
+            val currentUser = userRepository.getMe().getOrNull()
 
             familyResult.fold(
                 onSuccess = { family ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         isSubmitting = false,
-                        family = family,
-                        currentUserId = currentUserId,
+                        family = family.withCurrentUser(currentUser),
+                        currentUserId = currentUser?.id,
                         errorMessage = null,
                         deepLinkFamilyCode = incomingFamilyCode?.takeIf { !family.isMember },
-                        openedFromDeepLink = openedFromDeepLink,
+                        openedFromDeepLink = openedFromDeepLink
                     )
                 },
                 onFailure = { throwable ->
@@ -82,6 +85,36 @@ class FamilyDetailViewModel @Inject constructor(
                 }
             )
         }
+    }
+
+    private fun observeCurrentUser() {
+        viewModelScope.launch {
+            userRepository.currentUser.collect { user ->
+                user ?: return@collect
+                _uiState.value = _uiState.value.copy(
+                    family = _uiState.value.family?.withCurrentUser(user),
+                    currentUserId = user.id,
+                )
+            }
+        }
+    }
+
+    private fun FamilyDetail.withCurrentUser(user: User?): FamilyDetail {
+        if (user == null) return this
+        return copy(
+            members = members.map { member ->
+                if (member.id == user.id || member.email == user.email) {
+                    member.copy(
+                        id = user.id,
+                        fullName = user.fullName,
+                        email = user.email,
+                        profileImageUrl = user.profileImageUrl,
+                    )
+                } else {
+                    member
+                }
+            }
+        )
     }
 
     fun joinFamily(code: String, showErrorAsSnackbar: Boolean = false) {

@@ -1,7 +1,6 @@
 package com.nimons360.app.ui.livestream.viewer
 
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputFilter
 import android.view.Gravity
@@ -37,7 +36,7 @@ import com.nimons360.app.ui.livestream.interaction.LivestreamChatItemType
 import com.nimons360.app.ui.livestream.interaction.LivestreamInteractionCodec
 import com.nimons360.app.ui.livestream.interaction.LivestreamInteractionEvent
 import com.nimons360.app.ui.livestream.interaction.ReactionType
-import com.nimons360.app.util.toAvatarColor
+import com.nimons360.app.util.loadAvatar
 import dagger.hilt.android.AndroidEntryPoint
 import io.livekit.android.LiveKit
 import io.livekit.android.events.RoomEvent
@@ -237,12 +236,20 @@ class ViewerFragment : Fragment() {
     private fun observeUiState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.uiState.collect { state ->
-                    renderState(state)
+                launch {
+                    viewModel.uiState.collect { state ->
+                        renderState(state)
 
-                    val payload = state.tokenPayload
-                    if (payload != null && room == null && connectJob == null) {
-                        connectToRoom(payload.url, payload.token)
+                        val payload = state.tokenPayload
+                        if (payload != null && room == null && connectJob == null) {
+                            connectToRoom(payload.url, payload.token)
+                        }
+                    }
+                }
+                launch {
+                    viewModel.familyMembers.collect {
+                        updateViewersBottomSheetContent()
+                        chatAdapter.submitList(viewModel.refreshChatProfileImages())
                     }
                 }
             }
@@ -518,6 +525,7 @@ class ViewerFragment : Fragment() {
         when (event) {
             is LivestreamInteractionEvent.Comment -> {
                 appendCommentToHistory(
+                    senderIdentity = event.senderIdentity,
                     senderName = event.senderName.ifBlank { getString(R.string.you) },
                     message = event.message,
                 )
@@ -529,12 +537,18 @@ class ViewerFragment : Fragment() {
         }
     }
 
-    private fun appendCommentToHistory(senderName: String, message: String) {
+    private fun appendCommentToHistory(
+        senderIdentity: String,
+        senderName: String,
+        message: String,
+    ) {
         val updated = viewModel.appendChatItem(
             LivestreamChatItem(
                 id = System.currentTimeMillis() + Random.nextLong(0, 1000),
+                senderIdentity = senderIdentity,
                 senderName = senderName,
                 message = message,
+                profileImageUrl = viewModel.profileImageUrlFor(senderIdentity, senderName),
             ),
             FEED_MAX_ITEMS,
         )
@@ -576,6 +590,7 @@ class ViewerFragment : Fragment() {
                 identity = identity,
                 displayName = displayName,
                 secondaryText = toFriendlySecondary(identity),
+                profileImageUrl = viewModel.profileImageUrlFor(identity, displayName),
             )
         }
 
@@ -600,6 +615,7 @@ class ViewerFragment : Fragment() {
             identity = localIdentity,
             displayName = getString(R.string.you),
             secondaryText = toFriendlySecondary(localIdentity),
+            profileImageUrl = viewModel.profileImageUrlFor(localIdentity, ""),
         )
 
         val viewers = participants
@@ -690,19 +706,26 @@ class ViewerFragment : Fragment() {
         sheetBinding.tvSubtitle.text = getString(R.string.livestream_viewers_sheet_count, currentViewers.size)
         sheetBinding.tvEmpty.isVisible = currentViewers.isEmpty()
         sheetBinding.rvViewers.isVisible = currentViewers.isNotEmpty()
-        viewersBottomSheetAdapter?.submitList(currentViewers)
+        val viewersWithPhotos = currentViewers.map { viewer ->
+            viewer.copy(
+                profileImageUrl = viewModel.profileImageUrlFor(
+                    viewer.identity,
+                    viewer.displayName.takeUnless { it == getString(R.string.you) }.orEmpty(),
+                ) ?: viewer.profileImageUrl
+            )
+        }
+        viewersBottomSheetAdapter?.submitList(viewersWithPhotos)
 
         val broadcaster = currentBroadcaster
         if (broadcaster != null) {
             sheetBinding.layoutBroadcasterInfo.isVisible = true
 
             val source = broadcaster.displayName.ifBlank { getString(R.string.viewer_title) }
-            val initial = source.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-            sheetBinding.tvBroadcasterAvatar.text = initial
-            sheetBinding.tvBroadcasterAvatar.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(source.toAvatarColor())
-            }
+            sheetBinding.ivBroadcasterAvatar.loadAvatar(
+                source,
+                viewModel.profileImageUrlFor(broadcaster.identity, source)
+                    ?: broadcaster.profileImageUrl,
+            )
             sheetBinding.tvBroadcasterName.text = source
 
             val secondary = broadcaster.secondaryText.orEmpty().trim()

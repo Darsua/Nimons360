@@ -6,4 +6,5 @@ data class User(
     val email: String,
     val fullName: String,
     val profileImageUrl: String? = null,
+    val updatedAt: String? = null,
 )

@@ -1,6 +1,5 @@
 package com.nimons360.app.ui.map
 
-import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
@@ -11,7 +10,7 @@ import com.nimons360.app.databinding.ItemSearchResultHeaderBinding
 import com.nimons360.app.databinding.ItemSearchResultLocationBinding
 import com.nimons360.app.databinding.ItemSearchResultMemberBinding
 import com.nimons360.app.domain.model.MemberPresence
-import com.nimons360.app.util.toAvatarColor
+import com.nimons360.app.util.loadAvatar
 
 class SearchResultAdapter(
     private val onMemberClick: (MemberPresence) -> Unit,
@@ -31,12 +30,7 @@ class SearchResultAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: SearchResult.Member) {
             val presence = item.presence
-            val initial = presence.fullName.firstOrNull()?.uppercaseChar() ?: '?'
-            binding.tvAvatar.text = initial.toString()
-            binding.tvAvatar.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(presence.fullName.toAvatarColor())
-            }
+            binding.ivAvatar.loadAvatar(presence.fullName, presence.profileImageUrl)
             binding.tvName.text = presence.fullName
             binding.tvEmail.text = presence.email.ifBlank { "-" }
             binding.root.setOnClickListener { onMemberClick(presence) }

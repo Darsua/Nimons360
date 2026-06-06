@@ -333,12 +333,20 @@ class BroadcastFragment : Fragment() {
     private fun observeUiState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.uiState.collect { state ->
-                    renderState(state)
+                launch {
+                    viewModel.uiState.collect { state ->
+                        renderState(state)
 
-                    val payload = state.tokenPayload
-                    if (payload != null && room == null && connectJob == null) {
-                        connectAndPublish(payload.url, payload.token)
+                        val payload = state.tokenPayload
+                        if (payload != null && room == null && connectJob == null) {
+                            connectAndPublish(payload.url, payload.token)
+                        }
+                    }
+                }
+                launch {
+                    viewModel.familyMembers.collect {
+                        updateViewersBottomSheetContent()
+                        chatAdapter.submitList(viewModel.refreshChatProfileImages())
                     }
                 }
             }
@@ -882,6 +890,7 @@ class BroadcastFragment : Fragment() {
         when (event) {
             is LivestreamInteractionEvent.Comment -> {
                 appendCommentToHistory(
+                    senderIdentity = event.senderIdentity,
                     senderName = event.senderName.ifBlank { getString(R.string.you) },
                     message = event.message,
                 )
@@ -893,12 +902,18 @@ class BroadcastFragment : Fragment() {
         }
     }
 
-    private fun appendCommentToHistory(senderName: String, message: String) {
+    private fun appendCommentToHistory(
+        senderIdentity: String,
+        senderName: String,
+        message: String,
+    ) {
         val updated = viewModel.appendChatItem(
             LivestreamChatItem(
                 id = System.currentTimeMillis() + Random.nextLong(0, 1000),
+                senderIdentity = senderIdentity,
                 senderName = senderName,
                 message = message,
+                profileImageUrl = viewModel.profileImageUrlFor(senderIdentity, senderName),
             ),
             FEED_MAX_ITEMS,
         )
@@ -941,6 +956,7 @@ class BroadcastFragment : Fragment() {
                     identity = identity,
                     displayName = displayName,
                     secondaryText = toFriendlySecondary(identity),
+                    profileImageUrl = viewModel.profileImageUrlFor(identity, displayName),
                 )
             }
             .sortedBy { item -> item.displayName.lowercase() }
@@ -1017,7 +1033,16 @@ class BroadcastFragment : Fragment() {
         sheetBinding.tvSubtitle.text = getString(R.string.livestream_viewers_sheet_count, currentViewers.size)
         sheetBinding.tvEmpty.isVisible = currentViewers.isEmpty()
         sheetBinding.rvViewers.isVisible = currentViewers.isNotEmpty()
-        viewersBottomSheetAdapter?.submitList(currentViewers)
+        viewersBottomSheetAdapter?.submitList(
+            currentViewers.map { viewer ->
+                viewer.copy(
+                    profileImageUrl = viewModel.profileImageUrlFor(
+                        viewer.identity,
+                        viewer.displayName,
+                    ) ?: viewer.profileImageUrl
+                )
+            }
+        )
     }
 
     private fun abbreviateIdentity(identity: String): String {

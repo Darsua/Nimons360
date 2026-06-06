@@ -49,6 +49,13 @@ class LivePresenceManager @Inject constructor(
                 isLocationSharingEnabled = enabled
             }
         }
+        scope.launch {
+            userRepository.currentUser.collect { user ->
+                if (user != null && user.fullName.isNotBlank()) {
+                    currentUserName = user.fullName
+                }
+            }
+        }
     }
 
     @Volatile private var webSocket: WebSocket? = null
@@ -232,6 +239,10 @@ class LivePresenceManager @Inject constructor(
 
         val broadcasterName = payload.optString("fullName").ifBlank { payload.optString("name") }
         val userId = payload.optInt("userId", -1).takeIf { it > 0 }
+        val avatarVersion = root.optString("timestamp")
+            .takeIf { it.isNotBlank() }
+            ?.let { runCatching { Instant.parse(it).epochSecond / 60 }.getOrNull() }
+            ?: now / 60_000
 
         if (userId != null) {
             val presence = MemberPresence(
@@ -245,8 +256,8 @@ class LivePresenceManager @Inject constructor(
                 isCharging = payload.optBoolean("isCharging", false),
                 internetStatus = payload.optString("internetStatus", "mobile"),
                 lastSeenAtMs = now,
-                profileImageUrl = payload.optString("profileImageUrl").takeIf { it.isNotBlank() }
-                    ?.let { if (it.startsWith("/")) "${Constants.BASE_URL.trimEnd('/')}$it" else it },
+                profileImageUrl = payload.optString("profileImageUrl")
+                    .toVersionedAvatarUrl(avatarVersion),
             )
             _memberPresences.value = _memberPresences.value + (userId to presence)
         }

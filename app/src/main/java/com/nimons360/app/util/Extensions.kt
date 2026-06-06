@@ -66,6 +66,7 @@ fun ImageView.loadAvatar(name: String, photoUrl: String?) {
             .error(fallback)
             .into(this)
     } else {
+        Glide.with(context).clear(this)
         setImageDrawable(fallback)
     }
 }
