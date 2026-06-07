@@ -13,9 +13,11 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.nimons360.app.R
 import com.nimons360.app.databinding.BottomSheetFavoriteLocationBinding
+import com.nimons360.app.util.expandForLandscape
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -118,6 +120,11 @@ class FavoriteLocationBottomSheet : BottomSheetDialogFragment() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (dialog as? BottomSheetDialog)?.expandForLandscape()
     }
 
     override fun onDestroyView() {

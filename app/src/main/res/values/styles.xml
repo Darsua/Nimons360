@@ -117,6 +117,14 @@
         <item name="elevation">0dp</item>
     </style>
 
+    <style name="Widget.Nimons360.NavigationRail" parent="Widget.Material3.NavigationRailView">
+        <item name="itemIconTint">@color/bottom_nav_item_tint</item>
+        <item name="itemTextColor">@color/bottom_nav_item_tint</item>
+        <item name="itemTextAppearanceActive">@style/TextAppearance.Nimons360.LabelSmall</item>
+        <item name="itemTextAppearanceInactive">@style/TextAppearance.Nimons360.LabelSmall</item>
+        <item name="elevation">0dp</item>
+    </style>
+
     <style name="ShapeAppearance.Nimons360.Input" parent="ShapeAppearance.Material3.MediumComponent">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">14dp</item>

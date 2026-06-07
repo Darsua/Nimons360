@@ -105,11 +105,17 @@
 
             <TextView
                 android:id="@+id/tv_member_overflow"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="22dp"
+                android:minHeight="22dp"
                 android:layout_marginStart="-6dp"
                 android:background="@drawable/bg_member_overflow"
                 android:gravity="center"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
                 android:textAppearance="?attr/textAppearanceLabelSmall"
                 android:textColor="@color/on_surface_variant"
                 android:visibility="gone" />

@@ -2,6 +2,7 @@ package com.nimons360.app.ui.map
 
 import android.Manifest
 import android.content.Context
+import android.content.res.Configuration
 import android.content.Intent
 import com.nimons360.app.service.LocationForegroundService
 import android.content.pm.PackageManager
@@ -34,6 +35,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doOnTextChanged
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -63,6 +65,7 @@ import kotlinx.coroutines.launch
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
@@ -193,6 +196,7 @@ class MapFragment : Fragment() {
         val storedViewport = loadMapViewport()
         binding.mapView.apply {
             setTileSource(TileSourceFactory.MAPNIK)
+            zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             setMultiTouchControls(true)
             setHorizontalMapRepetitionEnabled(true)
             setVerticalMapRepetitionEnabled(false)
@@ -279,6 +283,7 @@ class MapFragment : Fragment() {
             Constants.MAP_MAX_SCROLL_LNG
 
     private fun setupSearch() {
+        configureSearchAndFiltersForWidth()
         binding.rvSearchResults.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(requireContext())
         binding.rvSearchResults.adapter = searchResultAdapter
         binding.rvSearchResults.itemAnimator = null
@@ -315,6 +320,39 @@ class MapFragment : Fragment() {
             binding.searchView.hide()
             false
         }
+    }
+
+    private fun configureSearchAndFiltersForWidth() {
+        if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) return
+
+        val density = resources.displayMetrics.density
+        val searchParams = binding.searchBar.layoutParams as ConstraintLayout.LayoutParams
+        searchParams.width = 0
+        searchParams.endToEnd = ConstraintLayout.LayoutParams.UNSET
+        searchParams.bottomToBottom = ConstraintLayout.LayoutParams.UNSET
+        searchParams.startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+        searchParams.endToStart = R.id.hsv_family_filters
+        searchParams.topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+        searchParams.marginStart = (16 * density).toInt()
+        searchParams.marginEnd = (6 * density).toInt()
+        searchParams.topMargin = (12 * density).toInt()
+        searchParams.horizontalWeight = 1.2f
+        binding.searchBar.layoutParams = searchParams
+
+        val filterParams =
+            binding.hsvFamilyFilters.layoutParams as ConstraintLayout.LayoutParams
+        filterParams.width = 0
+        filterParams.startToStart = ConstraintLayout.LayoutParams.UNSET
+        filterParams.topToBottom = ConstraintLayout.LayoutParams.UNSET
+        filterParams.startToEnd = R.id.search_bar
+        filterParams.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+        filterParams.topToTop = R.id.search_bar
+        filterParams.bottomToBottom = R.id.search_bar
+        filterParams.marginStart = (6 * density).toInt()
+        filterParams.marginEnd = (16 * density).toInt()
+        filterParams.topMargin = 0
+        filterParams.horizontalWeight = 0.8f
+        binding.hsvFamilyFilters.layoutParams = filterParams
     }
 
     private fun updateMapChromeForSearch(isSearchVisible: Boolean) {
@@ -404,17 +442,21 @@ class MapFragment : Fragment() {
         bottomNav.post {
             if (!isAdded) return@post
             val offset = (12 * resources.displayMetrics.density).toInt()
-            val navBottomMargin =
-                (bottomNav.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
-            val fabBottomMargin = bottomNav.height + navBottomMargin + offset
-
-            (binding.fabRecenter.layoutParams as ViewGroup.MarginLayoutParams).also {
-                it.bottomMargin = fabBottomMargin
-                binding.fabRecenter.layoutParams = it
+            val fabBottomMargin = if (
+                resources.configuration.screenWidthDp >= NAVIGATION_RAIL_MIN_WIDTH_DP
+            ) {
+                (16 * resources.displayMetrics.density).toInt()
+            } else {
+                val navBottomMargin =
+                    (bottomNav.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
+                bottomNav.height + navBottomMargin + offset
             }
-            (binding.fabShareStory.layoutParams as ViewGroup.MarginLayoutParams).also {
-                it.bottomMargin = fabBottomMargin
-                binding.fabShareStory.layoutParams = it
+
+            listOf(binding.fabRecenter, binding.fabShareStory).forEach { fab ->
+                (fab.layoutParams as ViewGroup.MarginLayoutParams).also { params ->
+                    params.bottomMargin = fabBottomMargin
+                    fab.layoutParams = params
+                }
             }
         }
 
@@ -519,11 +561,8 @@ class MapFragment : Fragment() {
     }
 
     private fun openBroadcastSheet(familyId: Int) {
-        SendNotificationBottomSheetFragment.newInstance(isBroadcast = true).apply {
-            setOnSendListener { message ->
-                viewModel.sendBroadcast(familyId, message)
-            }
-        }.show(childFragmentManager, SendNotificationBottomSheetFragment.TAG)
+        SendNotificationBottomSheetFragment.newBroadcastInstance(familyId)
+            .show(childFragmentManager, SendNotificationBottomSheetFragment.TAG)
     }
 
     private fun openMarkLocationSheet(lat: Double, lng: Double, useCurrentLocation: Boolean) {
@@ -1164,6 +1203,7 @@ class MapFragment : Fragment() {
         const val KEY_MAP_VIEWPORT_LATITUDE = "map_viewport_latitude"
         const val KEY_MAP_VIEWPORT_LONGITUDE = "map_viewport_longitude"
         const val KEY_MAP_VIEWPORT_ZOOM = "map_viewport_zoom"
+        const val NAVIGATION_RAIL_MIN_WIDTH_DP = 600
         const val MAP_VIEWPORT_COORDINATE_EPSILON = 0.000001
         const val MAP_VIEWPORT_ZOOM_EPSILON = 0.001
     }

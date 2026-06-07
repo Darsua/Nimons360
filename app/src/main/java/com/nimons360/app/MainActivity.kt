@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.activity.OnBackPressedCallback
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -53,6 +54,8 @@ class MainActivity : AppCompatActivity() {
     private var currentDestinationId: Int? = null
     private var isKeyboardVisible = false
     private var isBottomChromeSuppressed = false
+    private val usesNavigationRail: Boolean
+        get() = resources.configuration.screenWidthDp >= NAVIGATION_RAIL_MIN_WIDTH_DP
 
     // Destinations where all chrome (bottom nav + FAB) is hidden
     private val noNavDestinations = setOf(
@@ -140,6 +143,7 @@ class MainActivity : AppCompatActivity() {
         navController = navHostFragment.navController
 
         binding.bottomNavigation.setupWithNavController(navController)
+        binding.navigationRail.setupWithNavController(navController)
 
         binding.fabCreateFamily.setOnClickListener {
             if (navController.currentDestination?.id == R.id.createFamilyFragment) return@setOnClickListener
@@ -152,9 +156,11 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        alignCreateFabWithBottomNav()
+        positionCreateFamilyFab()
         binding.bottomNavigation.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            alignCreateFabWithBottomNav()
+            if (!usesNavigationRail) {
+                positionCreateFamilyFab()
+            }
         }
 
         navController.addOnDestinationChangedListener { _, destination, _ ->
@@ -253,14 +259,37 @@ class MainActivity : AppCompatActivity() {
         val familyCode: String?,
     )
 
-    private fun alignCreateFabWithBottomNav() {
-        val offset = (12 * resources.displayMetrics.density).toInt()
-        binding.bottomNavigation.post {
-            val params = binding.fabCreateFamily.layoutParams as ViewGroup.MarginLayoutParams
-            val navBottomMargin =
-                (binding.bottomNavigation.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
-            params.bottomMargin = binding.bottomNavigation.height + navBottomMargin + offset
+    private fun positionCreateFamilyFab() {
+        val params = binding.fabCreateFamily.layoutParams as ConstraintLayout.LayoutParams
+        val density = resources.displayMetrics.density
+
+        if (usesNavigationRail) {
+            params.startToStart = ConstraintLayout.LayoutParams.UNSET
+            params.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            params.topToTop = ConstraintLayout.LayoutParams.UNSET
+            params.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            params.marginStart = 0
+            params.marginEnd = (16 * density).toInt()
+            params.topMargin = 0
+            params.bottomMargin = (16 * density).toInt()
             binding.fabCreateFamily.layoutParams = params
+        } else {
+            params.startToStart = ConstraintLayout.LayoutParams.UNSET
+            params.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            params.topToTop = ConstraintLayout.LayoutParams.UNSET
+            params.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            params.marginEnd = (16 * density).toInt()
+            params.topMargin = 0
+
+            binding.bottomNavigation.post {
+                val offset = (12 * density).toInt()
+                val navBottomMargin =
+                    (binding.bottomNavigation.layoutParams as? ViewGroup.MarginLayoutParams)
+                        ?.bottomMargin ?: 0
+                params.bottomMargin =
+                    binding.bottomNavigation.height + navBottomMargin + offset
+                binding.fabCreateFamily.layoutParams = params
+            }
         }
     }
 
@@ -324,18 +353,26 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateBottomChromeVisibility() {
         val destinationId = currentDestinationId ?: return
-        val showBottomNav =
-            destinationId !in noNavDestinations &&
-                !isKeyboardVisible &&
-                !isBottomChromeSuppressed
+        val navigationAllowed = destinationId !in noNavDestinations
         val showCreateFab =
             destinationId !in noCreateFabDestinations &&
                 !isKeyboardVisible &&
                 !isBottomChromeSuppressed
 
-        binding.bottomNavigation.visibility = if (showBottomNav) View.VISIBLE else View.GONE
+        binding.bottomNavigation.visibility =
+            when {
+                !navigationAllowed || usesNavigationRail -> View.GONE
+                isKeyboardVisible || isBottomChromeSuppressed -> View.INVISIBLE
+                else -> View.VISIBLE
+            }
+        binding.navigationRail.visibility =
+            when {
+                !navigationAllowed || !usesNavigationRail -> View.GONE
+                isBottomChromeSuppressed -> View.INVISIBLE
+                else -> View.VISIBLE
+            }
         binding.fabCreateFamily.visibility = if (showCreateFab) View.VISIBLE else View.GONE
-        if (showBottomNav) alignCreateFabWithBottomNav()
+        if (showCreateFab) positionCreateFamilyFab()
     }
 
     fun setBottomChromeSuppressed(suppressed: Boolean) {
@@ -395,5 +432,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val BACK_PRESS_EXIT_WINDOW_MS = 2_000L
+        private const val NAVIGATION_RAIL_MIN_WIDTH_DP = 600
     }
 }

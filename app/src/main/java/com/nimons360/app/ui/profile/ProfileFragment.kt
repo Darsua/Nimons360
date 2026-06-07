@@ -3,6 +3,7 @@ package com.nimons360.app.ui.profile
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -36,6 +37,7 @@ import com.nimons360.app.BuildConfig
 import com.nimons360.app.R
 import com.nimons360.app.databinding.FragmentProfileBinding
 import com.nimons360.app.domain.model.User
+import com.nimons360.app.util.expandForLandscape
 import com.nimons360.app.util.toAvatarColor
 import com.yalantis.ucrop.UCrop
 import dagger.hilt.android.AndroidEntryPoint
@@ -85,6 +87,9 @@ class ProfileFragment : Fragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        cameraImageUri = savedInstanceState
+            ?.getString(STATE_CAMERA_IMAGE_URI)
+            ?.let(Uri::parse)
 
         val surfaceColor = MaterialColors.getColor(
             requireContext(),
@@ -126,7 +131,13 @@ class ProfileFragment : Fragment() {
         }
 
         binding.scrollContent.setOnScrollChangeListener { _, _, scrollY, _, _ ->
-            binding.btnBack.translationY = scrollY.toFloat()
+            val translation = scrollY.toFloat()
+            binding.btnBack.translationY = translation
+            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                binding.tvHeader.translationY = translation
+                binding.tvProfileCaption.translationY = translation
+                binding.flAvatarContainer.translationY = translation
+            }
         }
 
         binding.flAvatarContainer.setOnClickListener { showSourceChooser() }
@@ -233,6 +244,7 @@ class ProfileFragment : Fragment() {
         }
         sheet.setContentView(view)
         sheet.show()
+        sheet.expandForLandscape(minHeightRatio = 0.55f)
     }
 
     private fun checkCameraAndLaunch() {
@@ -272,6 +284,11 @@ class ProfileFragment : Fragment() {
             })
             .getIntent(requireContext())
         uCropLauncher.launch(uCropIntent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(STATE_CAMERA_IMAGE_URI, cameraImageUri?.toString())
+        super.onSaveInstanceState(outState)
     }
 
     private fun showLoading() {
@@ -357,5 +374,6 @@ class ProfileFragment : Fragment() {
 
     companion object {
         private const val ARG_SHOW_SIGNED_OUT_SNACKBAR = "showSignedOutSnackbar"
+        private const val STATE_CAMERA_IMAGE_URI = "profileCameraImageUri"
     }
 }
