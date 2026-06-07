@@ -34,6 +34,7 @@ import com.bumptech.glide.request.transition.Transition
 import com.google.android.material.chip.Chip
 import com.google.android.material.search.SearchView
 import com.google.android.material.snackbar.Snackbar
+import com.nimons360.app.MainActivity
 import com.nimons360.app.R
 import com.nimons360.app.data.local.db.entity.FavoriteLocationEntity
 import com.nimons360.app.databinding.FragmentMapBinding
@@ -294,19 +295,18 @@ class MapFragment : Fragment() {
         if (isMapChromeHiddenForSearch == isSearchVisible) return
         isMapChromeHiddenForSearch = isSearchVisible
 
-        val bottomNav = activity?.findViewById<View>(R.id.bottom_navigation)
         if (isSearchVisible) {
             wasLongPressHintVisibleBeforeSearch = binding.cardLongPressHint.isVisible
             binding.fabRecenter.hide()
             binding.fabAddLocation.hide()
             binding.cardLongPressHint.isVisible = false
-            bottomNav?.isVisible = false
+            (activity as? MainActivity)?.setBottomChromeSuppressed(true)
             return
         }
 
         binding.fabRecenter.show()
         binding.fabAddLocation.show()
-        bottomNav?.isVisible = true
+        (activity as? MainActivity)?.setBottomChromeSuppressed(false)
 
         val hintWasDismissed = requireContext()
             .getSharedPreferences(MAP_PREFS_NAME, Context.MODE_PRIVATE)
@@ -1002,6 +1002,7 @@ class MapFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        (activity as? MainActivity)?.setBottomChromeSuppressed(false)
         binding.rvSearchResults.adapter = null
         binding.mapView.onDetach()
         memberMarkers.clear()
