@@ -7,8 +7,9 @@ import androidx.room.PrimaryKey
 data class LocationHistoryEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
+    val userId: Int, // Account isolation
     val latitude: Double,
     val longitude: Double,
     val timestamp: Long,
-    val distanceDelta: Double = 0.0 // Distance from previous point in meters
+    val distanceDelta: Double = 0.0
 )

@@ -24,7 +24,11 @@ object DatabaseModule {
             context,
             Nimons360Database::class.java,
             "nimons360.db"
-        ).addMigrations(Nimons360Database.MIGRATION_1_2, Nimons360Database.MIGRATION_2_3).build()
+        ).addMigrations(
+            Nimons360Database.MIGRATION_1_2,
+            Nimons360Database.MIGRATION_2_3,
+            Nimons360Database.MIGRATION_3_4
+        ).build()
 
     @Provides
     fun providePinnedFamilyDao(db: Nimons360Database): PinnedFamilyDao =

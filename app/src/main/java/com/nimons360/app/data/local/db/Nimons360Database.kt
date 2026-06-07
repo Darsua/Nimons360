@@ -14,7 +14,7 @@ import com.nimons360.app.data.local.db.entity.PinnedFamilyEntity
 
 @Database(
     entities = [PinnedFamilyEntity::class, FavoriteLocationEntity::class, LocationHistoryEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -42,6 +42,12 @@ abstract class Nimons360Database : RoomDatabase() {
                         distanceDelta REAL NOT NULL
                     )
                 """.trimIndent())
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE location_history ADD COLUMN userId INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

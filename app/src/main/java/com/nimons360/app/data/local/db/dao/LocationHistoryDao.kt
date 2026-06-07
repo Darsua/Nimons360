@@ -12,21 +12,21 @@ interface LocationHistoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(location: LocationHistoryEntity)
 
-    @Query("SELECT * FROM location_history ORDER BY timestamp DESC")
-    fun getAll(): Flow<List<LocationHistoryEntity>>
+    @Query("SELECT * FROM location_history WHERE userId = :userId ORDER BY timestamp DESC")
+    fun getAllForUser(userId: Int): Flow<List<LocationHistoryEntity>>
 
-    @Query("SELECT * FROM location_history ORDER BY timestamp DESC LIMIT :limit")
-    fun getRecent(limit: Int): Flow<List<LocationHistoryEntity>>
+    @Query("SELECT * FROM location_history WHERE userId = :userId ORDER BY timestamp DESC LIMIT :limit")
+    fun getRecentForUser(userId: Int, limit: Int): Flow<List<LocationHistoryEntity>>
 
-    @Query("SELECT * FROM location_history ORDER BY timestamp DESC LIMIT 1")
-    suspend fun getLastLocation(): LocationHistoryEntity?
+    @Query("SELECT * FROM location_history WHERE userId = :userId ORDER BY timestamp DESC LIMIT 1")
+    suspend fun getLastLocationForUser(userId: Int): LocationHistoryEntity?
 
-    @Query("DELETE FROM location_history")
-    suspend fun deleteAll()
+    @Query("DELETE FROM location_history WHERE userId = :userId")
+    suspend fun deleteAllForUser(userId: Int)
 
-    @Query("SELECT SUM(distanceDelta) FROM location_history WHERE timestamp >= :startTime")
-    fun getTotalDistanceSince(startTime: Long): Flow<Double?>
+    @Query("SELECT SUM(distanceDelta) FROM location_history WHERE userId = :userId AND timestamp >= :startTime")
+    fun getTotalDistanceSince(userId: Int, startTime: Long): Flow<Double?>
 
-    @Query("SELECT COUNT(DISTINCT(timestamp / 86400000)) FROM location_history")
-    fun getActiveDaysCount(): Flow<Int>
+    @Query("SELECT COUNT(DISTINCT(timestamp / 86400000)) FROM location_history WHERE userId = :userId")
+    fun getActiveDaysCount(userId: Int): Flow<Int>
 }
