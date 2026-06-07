@@ -236,7 +236,7 @@
     <string name="no_network_title">No Internet Connection</string>
     <string name="no_network_message">Please check your internet connection to continue using Nimons360.</string>
 
-    <!-- Share Family -->
+    <string name="broadcast_notification">Broadcast notification</string>
     <string name="share_family">Share Family</string>
     <string name="share_qr">Share QR</string>
     <string name="share_link">Share Link</string>

@@ -158,6 +158,21 @@ class MapFragment : Fragment() {
         setupLongPressHint()
         checkAndRequestPermission()
         observeState()
+        observeEvents()
+    }
+
+    private fun observeEvents() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.events.collect { event ->
+                    when (event) {
+                        is MapEvent.ShowMessage -> {
+                            Snackbar.make(binding.root, event.message, Snackbar.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun setupMap() {
@@ -369,6 +384,40 @@ class MapFragment : Fragment() {
                 useCurrentLocation = true,
             )
         }
+
+        binding.fabBroadcast.setOnClickListener {
+            val selectedId = viewModel.selectedFamilyId.value
+            if (selectedId != null) {
+                openBroadcastSheet(selectedId)
+            } else {
+                showFamilyPickerDialog()
+            }
+        }
+    }
+
+    private fun showFamilyPickerDialog() {
+        val families = viewModel.myFamilies.value
+        if (families.isEmpty()) {
+            Snackbar.make(binding.root, "You are not a member of any family", Snackbar.LENGTH_SHORT).show()
+            return
+        }
+
+        val names = families.map { it.name }.toTypedArray()
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Broadcast to Family")
+            .setItems(names) { _, which ->
+                openBroadcastSheet(families[which].id)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun openBroadcastSheet(familyId: Int) {
+        SendNotificationBottomSheetFragment.newInstance(isBroadcast = true).apply {
+            setOnSendListener { message ->
+                viewModel.sendBroadcast(familyId, message)
+            }
+        }.show(childFragmentManager, SendNotificationBottomSheetFragment.TAG)
     }
 
     private fun openMarkLocationSheet(lat: Double, lng: Double, useCurrentLocation: Boolean) {
@@ -870,7 +919,7 @@ class MapFragment : Fragment() {
         val cx = half
         val cy = half  // circle centre is at bitmap centre
 
-        // circle white border 
+        // circle white border
         paint.color = 0xFFFFFFFF.toInt()
         canvas.drawCircle(cx, cy, cr + b, paint)
 

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.nimons360.app.data.local.db.dao.FavoriteLocationDao
 import com.nimons360.app.data.local.db.entity.FavoriteLocationEntity
 import com.nimons360.app.data.repository.FamilyRepository
+import com.nimons360.app.data.repository.NotificationRepository
 import com.nimons360.app.data.repository.UserRepository
 import com.nimons360.app.domain.model.MemberPresence
 import com.nimons360.app.domain.model.MyFamily
@@ -17,14 +18,21 @@ import com.nimons360.app.util.OrientationSensorManager
 import com.nimons360.app.util.PhotoStorageHelper
 import com.nimons360.app.util.PreferencesManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+sealed class MapEvent {
+    data class ShowMessage(val message: String) : MapEvent()
+}
 
 @HiltViewModel
 class MapViewModel @Inject constructor(
@@ -36,9 +44,13 @@ class MapViewModel @Inject constructor(
     private val userRepository: UserRepository,
     private val favoriteLocationDao: FavoriteLocationDao,
     private val familyRepository: FamilyRepository,
+    private val notificationRepository: NotificationRepository,
     private val preferencesManager: PreferencesManager,
     private val photoStorageHelper: PhotoStorageHelper,
 ) : ViewModel() {
+
+    private val _events = MutableSharedFlow<MapEvent>()
+    val events: SharedFlow<MapEvent> = _events.asSharedFlow()
 
     val currentLocation = locationProvider.location
     val compassHeading = orientationSensorManager.heading
@@ -284,6 +296,22 @@ class MapViewModel @Inject constructor(
 
     fun setSelectedFavoriteLocation(entity: FavoriteLocationEntity?) {
         _selectedFavoriteLocation.value = entity
+    }
+
+    fun sendBroadcast(familyId: Int, message: String) {
+        viewModelScope.launch {
+            notificationRepository.sendFamilyNotification(familyId, message)
+                .onSuccess { _events.emit(MapEvent.ShowMessage("Broadcast sent!")) }
+                .onFailure { _events.emit(MapEvent.ShowMessage(it.message ?: "Failed to send broadcast")) }
+        }
+    }
+
+    fun sendGreeting(familyId: Int, targetUserId: Int, message: String) {
+        viewModelScope.launch {
+            notificationRepository.sendGreetingToFamilyMember(familyId, targetUserId, message)
+                .onSuccess { _events.emit(MapEvent.ShowMessage("Greeting sent!")) }
+                .onFailure { _events.emit(MapEvent.ShowMessage(it.message ?: "Failed to send greeting")) }
+        }
     }
 
     val currentGpsLocation: android.location.Location?
