@@ -217,9 +217,13 @@ The Milestone 1 screenshots use the filenames already present in `/screenshots`.
 | <img src="/screenshots/profile-photo-upload.png" width="250px"> | <img src="/screenshots/family-share-link.png" width="250px"> | <img src="/screenshots/family-share-qr.png" width="250px"> |
 
 #### Responsive
-| Map Landscape | Family Detail Landscape |
-| :---: | :---: |
-| <img src="/screenshots/map-landscape.png" width="250px"> | <img src="/screenshots/family-detail-landscape.png" width="250px"> |
+| Login Landscape | Home Landscape | Families Landscape |
+| :---: | :---: | :---: |
+| <img src="/screenshots/login-landscape.png" width="250px"> | <img src="/screenshots/home-landscape.png" width="250px"> | <img src="/screenshots/families-landscape.png" width="250px"> |
+| **Create Family Landscape** | **Profile Landscape** | **Analytics Landscape** |
+| <img src="/screenshots/family-create-landscape.png" width="250px"> | <img src="/screenshots/profile-landscape.png" width="250px"> | <img src="/screenshots/analytics-overview-landscape.png" width="250px"> |
+| **Customize Pin Landscape** | **Map Landscape** | **Family Detail Landscape** |
+| <img src="/screenshots/custom-pin-list-landscape.png" width="250px"> | <img src="/screenshots/map-landscape.png" width="250px"> | <img src="/screenshots/family-detail-landscape.png" width="250px"> |
 
 #### Story Sharing
 | Share Story Confirmation | Instagram Story Composer |
@@ -327,7 +331,7 @@ If the provided Labpro server is down, you can host the backend locally using [t
 
 | NIM | Name | Milestone 1 Focus | Milestone 2 Focus |
 | :--- | :--- | :--- | :--- |
-| 13523002 | Refki Alfarizi | Authentication, Profile Management, Home Dashboard, Create Family, Family Details, Real-Time Livestreaming, LiveKit Infrastructure, Design | Profile photo upload, family share deep link, family share QR code, customizable pin |
+| 13523002 | Refki Alfarizi | Authentication, Profile Management, Home Dashboard, Create Family, Family Details, Real-Time Livestreaming, LiveKit Infrastructure, Design | Profile photo upload, family share deep link, family share QR code, customizable pin, Responsive Layout (All) |
 | 13523004 | Razi Rachman Widyadhana | Live Interactive Map & Tracking, Orientation Sensor, User Pin Info, Favorite Locations, Search & Filter in Map, GPS Status Banner | Extended map locations, responsive map behavior, background location sharing, Instagram Story sharing |
 | 13523061 | Darrel Adinarya Sunanda | Discover & Search Families, Families Menu, Local Pinning, Network Sensing Dialog, OpenAPI Specifications | FCM notifications, broadcast messages, member greetings, notification preference, analytics, OpenAPI M2 update |
 
