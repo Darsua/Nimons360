@@ -61,6 +61,7 @@ class MainActivity : AppCompatActivity() {
     private val noNavDestinations = setOf(
         R.id.loginFragment,
         R.id.profileFragment,
+        R.id.customizePinFragment,
         R.id.createFamilyFragment,
         R.id.familyDetailFragment,
         R.id.viewerFragment,

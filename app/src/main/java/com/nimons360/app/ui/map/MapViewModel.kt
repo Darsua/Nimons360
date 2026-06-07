@@ -11,6 +11,7 @@ import com.nimons360.app.domain.model.MemberPresence
 import com.nimons360.app.domain.model.MyFamily
 import com.nimons360.app.domain.model.User
 import com.nimons360.app.util.BatteryInfoProvider
+import com.nimons360.app.util.CustomPinManager
 import com.nimons360.app.util.LivePresenceManager
 import com.nimons360.app.util.LocationProvider
 import com.nimons360.app.util.NetworkObserver
@@ -26,6 +27,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -47,6 +50,7 @@ class MapViewModel @Inject constructor(
     private val notificationRepository: NotificationRepository,
     private val preferencesManager: PreferencesManager,
     private val photoStorageHelper: PhotoStorageHelper,
+    customPinManager: CustomPinManager,
 ) : ViewModel() {
 
     private val _events = MutableSharedFlow<MapEvent>()
@@ -71,6 +75,11 @@ class MapViewModel @Inject constructor(
 
     val isLocationSharingEnabled: StateFlow<Boolean> = preferencesManager.isLocationSharingEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    val selectedCustomPinPath: StateFlow<String?> = customPinManager.selectedPinId
+        .map { pinId -> customPinManager.downloadedFile(pinId)?.absolutePath }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _currentUser = userRepository.currentUser
 
@@ -116,8 +125,12 @@ class MapViewModel @Inject constructor(
         livePresenceManager.memberPresences,
         _selectedFamilyId,
         _myFamilies,
-    ) { presences, selectedId, families ->
-        val withLocation = presences.filter { (_, p) -> p.latitude != 0.0 || p.longitude != 0.0 }
+        _currentUser,
+    ) { presences, selectedId, families, currentUser ->
+        val withLocation = presences.filter { (userId, presence) ->
+            userId != currentUser?.id &&
+                (presence.latitude != 0.0 || presence.longitude != 0.0)
+        }
         if (selectedId == null) withLocation
         else {
             val family = families.find { it.id == selectedId }

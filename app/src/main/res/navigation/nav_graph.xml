@@ -51,6 +51,11 @@
         android:label="Analytics" />
 
     <fragment
+        android:id="@+id/customizePinFragment"
+        android:name="com.nimons360.app.ui.customize_pin.CustomizePinFragment"
+        android:label="Customize Pin" />
+
+    <fragment
         android:id="@+id/familyDetailFragment"
         android:name="com.nimons360.app.ui.family_detail.FamilyDetailFragment"
         android:label="Family Detail">

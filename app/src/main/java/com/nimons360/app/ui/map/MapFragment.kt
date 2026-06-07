@@ -7,6 +7,7 @@ import android.content.Intent
 import com.nimons360.app.service.LocationForegroundService
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
@@ -60,8 +61,11 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlin.math.abs
 import kotlin.math.max
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -94,6 +98,8 @@ class MapFragment : Fragment() {
     private var selfPhotoBitmap: Bitmap? = null
     private var selfPhotoUrl: String? = null
     private var selfPhotoLoadingUrl: String? = null
+    private var selfCustomPinBitmap: Bitmap? = null
+    private var selfCustomPinPath: String? = null
     private var hasAutocentered = false
     private var canPersistMapViewport = false
     private var lastArrowHeading = Float.NaN
@@ -640,10 +646,20 @@ class MapFragment : Fragment() {
     ) == PackageManager.PERMISSION_GRANTED
 
     private fun initCurrentUserMarker() {
+        if (currentUserMarker != null) return
+
         val primaryColor = ContextCompat.getColor(requireContext(), R.color.primary)
         val marker = Marker(binding.mapView).apply {
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-            icon = BitmapDrawable(resources, createPinBitmap(primaryColor, 0f, ::drawPersonInner))
+            icon = BitmapDrawable(
+                resources,
+                MapPinRenderer.createDefaultSelfPin(
+                    resources = resources,
+                    color = primaryColor,
+                    arrowRotationDeg = 0f,
+                    photo = null,
+                ),
+            )
             infoWindow = null
             setOnMarkerClickListener { _, _ ->
                 selfPresenceSnapshot?.let { presence ->
@@ -655,6 +671,7 @@ class MapFragment : Fragment() {
         }
         binding.mapView.overlays.add(marker)
         currentUserMarker = marker
+        if (selfCustomPinBitmap != null) refreshSelfMarkerIcon()
     }
 
     @OptIn(kotlinx.coroutines.FlowPreview::class)
@@ -681,6 +698,29 @@ class MapFragment : Fragment() {
                         }
                     }
                 }
+                launch {
+                    viewModel.selectedCustomPinPath.collectLatest { path ->
+                        if (path == selfCustomPinPath) return@collectLatest
+
+                        val renderedPin = path?.let { filePath ->
+                            withContext(Dispatchers.IO) {
+                                BitmapFactory.decodeFile(filePath) 
+                            }
+                        }
+                        if (path != viewModel.selectedCustomPinPath.value) {
+                            renderedPin?.recycle()
+                            return@collectLatest
+                        }
+
+                        val previousPin = selfCustomPinBitmap
+                        selfCustomPinPath = path
+                        selfCustomPinBitmap = renderedPin
+                        refreshSelfMarkerIcon()
+                        previousPin?.takeIf { it !== renderedPin && !it.isRecycled }?.recycle()
+                    }
+                }
+                
+                
                 launch { viewModel.gpsBannerState.collect { updateGpsBanner(it) } }
                 launch { viewModel.isLocationSharingEnabled.collect { enabled ->
                     binding.bannerLocationSharingOff.isVisible = !enabled
@@ -727,7 +767,7 @@ class MapFragment : Fragment() {
     }
 
     private fun updateUserMarkerHeading(heading: Float) {
-        val marker = currentUserMarker ?: return
+        currentUserMarker ?: return
         if (!lastArrowHeading.isNaN() && abs(heading - lastArrowHeading) < Constants.MAP_PIN_ARROW_HEADING_THRESHOLD_DEG) return
         lastArrowHeading = heading
         refreshSelfMarkerIcon()
@@ -735,15 +775,31 @@ class MapFragment : Fragment() {
 
     private fun refreshSelfMarkerIcon() {
         val marker = currentUserMarker ?: return
-        val primaryColor = ContextCompat.getColor(requireContext(), R.color.primary)
         val heading = lastArrowHeading.takeIf { !it.isNaN() } ?: 0f
-        val photo = selfPhotoBitmap
-        val drawInner: (Canvas, Paint, Float, Float, Float) -> Unit = if (photo != null) {
-            { canvas, _, cx, cy, cr -> drawPhotoInner(canvas, photo, cx, cy, cr) }
-        } else {
-            ::drawPersonInner
+        val primaryColor = ContextCompat.getColor(requireContext(), R.color.primary)
+
+        selfCustomPinBitmap?.let { rawDownloadedImage ->
+            marker.icon = BitmapDrawable(
+                resources,
+                MapPinRenderer.createCustomSelfPin(
+                    resources = resources,
+                    artwork = rawDownloadedImage,
+                    arrowRotationDeg = heading,
+                ),
+            )
+            binding.mapView.invalidate()
+            return
         }
-        marker.icon = BitmapDrawable(resources, createPinBitmap(primaryColor, heading, drawInner))
+
+        marker.icon = BitmapDrawable(
+            resources,
+            MapPinRenderer.createDefaultSelfPin(
+                resources = resources,
+                color = primaryColor,
+                arrowRotationDeg = heading,
+                photo = selfPhotoBitmap,
+            ),
+        )
         binding.mapView.invalidate()
     }
 
@@ -862,15 +918,17 @@ class MapFragment : Fragment() {
     ): BitmapDrawable {
         val color = presence.fullName.toAvatarColor()
         val photo = memberPhotoBitmaps[userId]
+        
         val drawInner: (Canvas, Paint, Float, Float, Float) -> Unit = if (photo != null) {
             { canvas, _, cx, cy, cr -> drawPhotoInner(canvas, photo, cx, cy, cr) }
         } else {
             val initial = presence.fullName.firstOrNull()?.uppercaseChar() ?: '?'
             { canvas, paint, cx, cy, cr -> drawLetterInner(canvas, paint, cx, cy, cr, initial) }
         }
+        
         return BitmapDrawable(
             resources,
-            createPinBitmap(color, presence.rotation, drawInner),
+            createPinBitmap(color, presence.rotation, drawInner), 
         )
     }
 
@@ -1040,11 +1098,6 @@ class MapFragment : Fragment() {
 
     // region Bitmap helpers
 
-    /**
-     * Square bitmap with circle at center. Arrow is pre-rotated by [arrowRotationDeg] using
-     * canvas rotation so the circle+letter never rotates — only the arrow points in direction.
-     * Marker.rotation must be 0 for all callers.
-     */
     private fun createPinBitmap(
         color: Int,
         arrowRotationDeg: Float,
@@ -1062,17 +1115,13 @@ class MapFragment : Fragment() {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
         val cx = half
-        val cy = half  // circle centre is at bitmap centre
+        val cy = half
 
-        // circle white border
         paint.color = 0xFFFFFFFF.toInt()
         canvas.drawCircle(cx, cy, cr + b, paint)
 
-        // arrow drawn with rotation applied around circle centre
         canvas.save()
         canvas.rotate(arrowRotationDeg, cx, cy)
-
-        // arrow white border (tip b above colored tip, sides b wider, base at circle edge)
         paint.color = 0xFFFFFFFF.toInt()
         canvas.drawPath(android.graphics.Path().apply {
             moveTo(cx, cy - cr - ah - b)
@@ -1080,17 +1129,13 @@ class MapFragment : Fragment() {
             lineTo(cx + aw + b, cy - cr - b)
             close()
         }, paint)
-
         canvas.restore()
 
-        // colored circle
         paint.color = color
         canvas.drawCircle(cx, cy, cr, paint)
 
         canvas.save()
         canvas.rotate(arrowRotationDeg, cx, cy)
-
-        // colored arrow
         paint.color = color
         canvas.drawPath(android.graphics.Path().apply {
             moveTo(cx, cy - cr - ah)
@@ -1098,7 +1143,6 @@ class MapFragment : Fragment() {
             lineTo(cx + aw, cy - cr - b)
             close()
         }, paint)
-
         canvas.restore()
 
         drawInner(canvas, paint, cx, cy, cr)
@@ -1117,7 +1161,6 @@ class MapFragment : Fragment() {
         paint.color = 0xFFFFFFFF.toInt()
         // Head
         canvas.drawCircle(cx, cy - cr * 0.22f, cr * 0.24f, paint)
-        // Body (shoulders ellipse, fits within circle bounds)
         canvas.drawOval(
             android.graphics.RectF(cx - cr * 0.34f, cy + cr * 0.06f, cx + cr * 0.34f, cy + cr * 0.58f),
             paint,
@@ -1181,6 +1224,9 @@ class MapFragment : Fragment() {
         selfPhotoBitmap = null
         selfPhotoUrl = null
         selfPhotoLoadingUrl = null
+        selfCustomPinBitmap?.takeIf { !it.isRecycled }?.recycle()
+        selfCustomPinBitmap = null
+        selfCustomPinPath = null
         _binding = null
         hasAutocentered = false
         canPersistMapViewport = false

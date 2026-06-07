@@ -51,6 +51,11 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    @Named("publicDownloadClient")
+    fun providePublicDownloadClient(): OkHttpClient = OkHttpClient.Builder().build()
+
+    @Provides
+    @Singleton
     fun provideRetrofit(okHttpClient: OkHttpClient, moshi: Moshi): Retrofit = Retrofit.Builder()
         .baseUrl(Constants.BASE_URL)
         .client(okHttpClient)

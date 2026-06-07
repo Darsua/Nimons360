@@ -150,6 +150,10 @@ class ProfileFragment : Fragment() {
             EditNameBottomSheet().show(childFragmentManager, EditNameBottomSheet.TAG)
         }
 
+        binding.cardPersonalization.setOnClickListener {
+            findNavController().navigate(R.id.customizePinFragment)
+        }
+
         binding.switchLocationSharing.setOnCheckedChangeListener { _, isChecked ->
             if (!isLocationSwitchProgrammatic) viewModel.setLocationSharingEnabled(isChecked)
         }
