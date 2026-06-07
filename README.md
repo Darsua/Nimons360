@@ -207,14 +207,14 @@ The Milestone 1 screenshots use the filenames already present in `/screenshots`.
 #### Notifications & Greetings
 | Family Broadcast | Member Greeting | Notification Preference |
 | :---: | :---: | :---: |
-| <img src="/screenshots/notification-family-broadcast.png" width="250px"> | <img src="/screenshots/notification-member-greeting.png" width="250px"> | <img src="/screenshots/notification-preference.png" width="250px"> |
+| <img src="/screenshots/broadcast-family.jpeg" width="250px"> | <img src="/screenshots/broadcast-greeting.jpeg" width="250px"> | <img src="/screenshots/notification-preference.png" width="250px"> |
 | **Foreground Notification** | **Quick Greeting Card** | **Map Greeting Sheet** |
-| <img src="/screenshots/notification-foreground.png" width="250px"> | <img src="/screenshots/notification-quick-greeting.png" width="250px"> | <img src="/screenshots/map-member-greeting.png" width="250px"> |
+| <img src="/screenshots/notification+foreground.jpeg" width="250px"> | <img src="/screenshots/notification-quick-greeting.png" width="250px"> | <img src="/screenshots/broadcast-map-greeting.jpeg" width="250px"> |
 
 #### Profile & Family Sharing
-| Profile Photo Upload | Share Family Link | Share Family QR |
-| :---: | :---: | :---: |
-| <img src="/screenshots/profile-photo-upload.png" width="250px"> | <img src="/screenshots/family-share-link.png" width="250px"> | <img src="/screenshots/family-share-qr.png" width="250px"> |
+| Profile View (New) | Profile Photo Upload | Share Family Link | Share Family QR |
+| :---: | :---: | :---: | :---: |
+| <img src="/screenshots/profil-view-new.jpeg" width="250px"> | <img src="/screenshots/profile-photo-upload.png" width="250px"> | <img src="/screenshots/family-share-link.png" width="250px"> | <img src="/screenshots/family-share-qr.png" width="250px"> |
 
 #### Responsive
 | Login Landscape | Home Landscape | Families Landscape |
