@@ -1,6 +1,7 @@
 package com.nimons360.app.util
 
 import com.nimons360.app.data.local.TokenManager
+import com.nimons360.app.data.repository.LocationHistoryRepository
 import com.nimons360.app.data.repository.UserRepository
 import com.nimons360.app.domain.model.LiveBadge
 import com.nimons360.app.domain.model.MemberPresence
@@ -32,6 +33,7 @@ class LivePresenceManager @Inject constructor(
     private val orientationSensorManager: OrientationSensorManager,
     private val batteryInfoProvider: BatteryInfoProvider,
     private val preferencesManager: PreferencesManager,
+    private val locationHistoryRepository: LocationHistoryRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -254,6 +256,15 @@ class LivePresenceManager @Inject constructor(
         } else {
             null
         }
+
+        // Save to history for analytics
+        location?.let {
+            scope.launch {
+                val userId = userRepository.currentUser.value?.id ?: 0
+                locationHistoryRepository.saveLocation(userId, it.latitude, it.longitude, System.currentTimeMillis())
+            }
+        }
+
         val familyId = broadcastingFamilyId
         val battery = batteryInfoProvider.state.value
 

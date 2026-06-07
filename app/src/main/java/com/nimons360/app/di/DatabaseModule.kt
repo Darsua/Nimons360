@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.nimons360.app.data.local.db.Nimons360Database
 import com.nimons360.app.data.local.db.dao.FavoriteLocationDao
+import com.nimons360.app.data.local.db.dao.LocationHistoryDao
 import com.nimons360.app.data.local.db.dao.PinnedFamilyDao
 import dagger.Module
 import dagger.Provides
@@ -23,7 +24,11 @@ object DatabaseModule {
             context,
             Nimons360Database::class.java,
             "nimons360.db"
-        ).addMigrations(Nimons360Database.MIGRATION_1_2).build()
+        ).addMigrations(
+            Nimons360Database.MIGRATION_1_2,
+            Nimons360Database.MIGRATION_2_3,
+            Nimons360Database.MIGRATION_3_4
+        ).build()
 
     @Provides
     fun providePinnedFamilyDao(db: Nimons360Database): PinnedFamilyDao =
@@ -32,4 +37,8 @@ object DatabaseModule {
     @Provides
     fun provideFavoriteLocationDao(db: Nimons360Database): FavoriteLocationDao =
         db.favoriteLocationDao()
+
+    @Provides
+    fun provideLocationHistoryDao(db: Nimons360Database): LocationHistoryDao =
+        db.locationHistoryDao()
 }

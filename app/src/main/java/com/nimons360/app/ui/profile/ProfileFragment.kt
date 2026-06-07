@@ -142,6 +142,10 @@ class ProfileFragment : Fragment() {
 
         binding.flAvatarContainer.setOnClickListener { showSourceChooser() }
 
+        binding.tvAnalytics.setOnClickListener {
+            findNavController().navigate(R.id.analyticsFragment)
+        }
+
         binding.btnEditName.setOnClickListener {
             EditNameBottomSheet().show(childFragmentManager, EditNameBottomSheet.TAG)
         }
