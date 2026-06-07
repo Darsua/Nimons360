@@ -82,6 +82,27 @@ class MemberInfoBottomSheet : BottomSheetDialogFragment() {
             "wifi" -> getString(R.string.map_wifi)
             else -> getString(R.string.map_mobile_data)
         }
+
+        binding.btnSendGreeting.isVisible = !presence.isSelf
+        binding.btnSendGreeting.setOnClickListener {
+            val familyId = viewModel.selectedFamilyId.value
+                ?: viewModel.myFamilies.value.firstOrNull { family ->
+                    family.memberAvatars.any { it.name == presence.fullName }
+                }?.id
+
+            if (familyId != null) {
+                SendNotificationBottomSheetFragment.newGreetingInstance(
+                    familyId = familyId,
+                    targetUserId = presence.userId,
+                ).show(parentFragmentManager, SendNotificationBottomSheetFragment.TAG)
+            } else {
+                com.google.android.material.snackbar.Snackbar.make(
+                    binding.root,
+                    "Cannot find a shared family with this member",
+                    com.google.android.material.snackbar.Snackbar.LENGTH_SHORT
+                ).show()
+            }
+        }
     }
 
     private fun bindAvatar(presence: MemberPresence) {

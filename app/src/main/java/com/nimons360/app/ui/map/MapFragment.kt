@@ -15,10 +15,21 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
+import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -164,6 +175,21 @@ class MapFragment : Fragment() {
         setupLongPressHint()
         checkAndRequestPermission()
         observeState()
+        observeEvents()
+    }
+
+    private fun observeEvents() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.events.collect { event ->
+                    when (event) {
+                        is MapEvent.ShowMessage -> {
+                            Snackbar.make(binding.root, event.message, Snackbar.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun setupMap() {
@@ -337,6 +363,8 @@ class MapFragment : Fragment() {
             wasLongPressHintVisibleBeforeSearch = binding.cardLongPressHint.isVisible
             binding.fabRecenter.hide()
             binding.fabAddLocation.hide()
+            binding.fabBroadcast.hide()
+            binding.fabShareStory.hide()
             binding.cardLongPressHint.isVisible = false
             (activity as? MainActivity)?.setBottomChromeSuppressed(true)
             return
@@ -344,6 +372,8 @@ class MapFragment : Fragment() {
 
         binding.fabRecenter.show()
         binding.fabAddLocation.show()
+        binding.fabBroadcast.show()
+        binding.fabShareStory.show()
         (activity as? MainActivity)?.setBottomChromeSuppressed(false)
 
         val hintWasDismissed = requireContext()
@@ -411,9 +441,8 @@ class MapFragment : Fragment() {
         val bottomNav = activity?.findViewById<View>(R.id.bottom_navigation) ?: return
         bottomNav.post {
             if (!isAdded) return@post
-            val params = binding.fabRecenter.layoutParams as ViewGroup.MarginLayoutParams
             val offset = (12 * resources.displayMetrics.density).toInt()
-            params.bottomMargin = if (
+            val fabBottomMargin = if (
                 resources.configuration.screenWidthDp >= NAVIGATION_RAIL_MIN_WIDTH_DP
             ) {
                 (16 * resources.displayMetrics.density).toInt()
@@ -422,7 +451,13 @@ class MapFragment : Fragment() {
                     (bottomNav.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
                 bottomNav.height + navBottomMargin + offset
             }
-            binding.fabRecenter.layoutParams = params
+
+            listOf(binding.fabRecenter, binding.fabShareStory).forEach { fab ->
+                (fab.layoutParams as ViewGroup.MarginLayoutParams).also { params ->
+                    params.bottomMargin = fabBottomMargin
+                    fab.layoutParams = params
+                }
+            }
         }
 
         binding.fabRecenter.setOnClickListener {
@@ -444,6 +479,90 @@ class MapFragment : Fragment() {
                 useCurrentLocation = true,
             )
         }
+
+        binding.fabBroadcast.setOnClickListener {
+            val selectedId = viewModel.selectedFamilyId.value
+            if (selectedId != null) {
+                openBroadcastSheet(selectedId)
+            } else {
+                showFamilyPickerDialog()
+            }
+        }
+
+        binding.fabShareStory.setOnClickListener { captureMapAndShareToInstagram() }
+    }
+
+    private fun captureMapAndShareToInstagram() {
+        val instagram = "com.instagram.android"
+        if (requireContext().packageManager.getLaunchIntentForPackage(instagram) == null) {
+            Snackbar.make(binding.root, R.string.map_share_story_not_installed, Snackbar.LENGTH_SHORT).show()
+            return
+        }
+
+        val mapView = binding.mapView
+        val bounds = Rect()
+        mapView.getGlobalVisibleRect(bounds)
+        val bitmap = Bitmap.createBitmap(bounds.width(), bounds.height(), Bitmap.Config.ARGB_8888)
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                suspendCancellableCoroutine { cont ->
+                    PixelCopy.request(
+                        requireActivity().window,
+                        bounds,
+                        bitmap,
+                        { result ->
+                            if (result == PixelCopy.SUCCESS) cont.resume(Unit)
+                            else cont.resumeWithException(Exception("PixelCopy failed: $result"))
+                        },
+                        Handler(Looper.getMainLooper()),
+                    )
+                }
+
+                val file = File(requireContext().cacheDir, "story_${System.currentTimeMillis()}.jpg")
+                FileOutputStream(file).use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                }
+
+                val uri = FileProvider.getUriForFile(
+                    requireContext(),
+                    "${requireContext().packageName}.provider",
+                    file,
+                )
+
+                val appId = getString(R.string.facebook_app_id)
+                val intent = Intent("com.instagram.share.ADD_TO_STORY").apply {
+                    setDataAndType(uri, "image/jpeg")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    putExtra("source_application", appId)
+                }
+                startActivity(intent)
+            } catch (e: Exception) {
+                Snackbar.make(binding.root, R.string.map_share_story_not_installed, Snackbar.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun showFamilyPickerDialog() {
+        val families = viewModel.myFamilies.value
+        if (families.isEmpty()) {
+            Snackbar.make(binding.root, "You are not a member of any family", Snackbar.LENGTH_SHORT).show()
+            return
+        }
+
+        val names = families.map { it.name }.toTypedArray()
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Broadcast to Family")
+            .setItems(names) { _, which ->
+                openBroadcastSheet(families[which].id)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun openBroadcastSheet(familyId: Int) {
+        SendNotificationBottomSheetFragment.newBroadcastInstance(familyId)
+            .show(childFragmentManager, SendNotificationBottomSheetFragment.TAG)
     }
 
     private fun openMarkLocationSheet(lat: Double, lng: Double, useCurrentLocation: Boolean) {
@@ -945,7 +1064,7 @@ class MapFragment : Fragment() {
         val cx = half
         val cy = half  // circle centre is at bitmap centre
 
-        // circle white border 
+        // circle white border
         paint.color = 0xFFFFFFFF.toInt()
         canvas.drawCircle(cx, cy, cr + b, paint)
 
