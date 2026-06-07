@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nimons360.app.data.local.db.entity.LocationHistoryEntity
 import com.nimons360.app.data.repository.LocationHistoryRepository
+import com.nimons360.app.data.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -26,7 +27,8 @@ data class DayDistance(
 
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
-    private val repository: LocationHistoryRepository
+    private val repository: LocationHistoryRepository,
+    private val userRepository: UserRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AnalyticsUiState())
@@ -38,8 +40,11 @@ class AnalyticsViewModel @Inject constructor(
 
     private fun loadData() {
         viewModelScope.launch {
-            repository.getAllLocations().collect { locations ->
-                processLocations(locations)
+            userRepository.currentUser.collect { user ->
+                val userId = user?.id ?: return@collect
+                repository.getAllLocations(userId).collect { locations ->
+                    processLocations(locations)
+                }
             }
         }
     }
@@ -106,7 +111,9 @@ class AnalyticsViewModel @Inject constructor(
 
     fun clearHistory() {
         viewModelScope.launch {
-            repository.deleteAll()
+            userRepository.currentUser.value?.id?.let { userId ->
+                repository.deleteAll(userId)
+            }
         }
     }
 

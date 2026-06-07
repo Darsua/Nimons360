@@ -260,7 +260,8 @@ class LivePresenceManager @Inject constructor(
         // Save to history for analytics
         location?.let {
             scope.launch {
-                locationHistoryRepository.saveLocation(it.latitude, it.longitude, System.currentTimeMillis())
+                val userId = userRepository.currentUser.value?.id ?: 0
+                locationHistoryRepository.saveLocation(userId, it.latitude, it.longitude, System.currentTimeMillis())
             }
         }
 
