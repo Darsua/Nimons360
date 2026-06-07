@@ -50,6 +50,9 @@ class MainActivity : AppCompatActivity() {
     private var lastBackPressedAtMs: Long = 0L
     private var networkDialog: androidx.appcompat.app.AlertDialog? = null
     private var pendingFamilyDeepLink: FamilyDeepLink? = null
+    private var currentDestinationId: Int? = null
+    private var isKeyboardVisible = false
+    private var isBottomChromeSuppressed = false
 
     // Destinations where all chrome (bottom nav + FAB) is hidden
     private val noNavDestinations = setOf(
@@ -60,6 +63,8 @@ class MainActivity : AppCompatActivity() {
         R.id.viewerFragment,
         R.id.broadcastFragment
     )
+
+    private val noCreateFabDestinations = noNavDestinations + R.id.mapFragment
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +79,11 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0)
+            val keyboardVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+            if (isKeyboardVisible != keyboardVisible) {
+                isKeyboardVisible = keyboardVisible
+                updateBottomChromeVisibility()
+            }
             insets
         }
 
@@ -149,23 +159,9 @@ class MainActivity : AppCompatActivity() {
 
         navController.addOnDestinationChangedListener { _, destination, _ ->
             syncLocationTrackingForSession(destination.id)
-            val hideNav = destination.id in noNavDestinations
-            binding.bottomNavigation.visibility = if (hideNav) View.GONE else View.VISIBLE
+            currentDestinationId = destination.id
             binding.fabCreateFamily.isEnabled = destination.id != R.id.createFamilyFragment
-            val fabVisibility = when (destination.id) {
-                R.id.mapFragment,
-                R.id.loginFragment,
-                R.id.createFamilyFragment,
-                R.id.profileFragment,
-                R.id.familyDetailFragment,
-                R.id.viewerFragment,
-                R.id.broadcastFragment -> View.GONE
-                else -> View.VISIBLE
-            }
-            binding.fabCreateFamily.visibility = fabVisibility
-            if (!hideNav) {
-                alignCreateFabWithBottomNav()
-            }
+            updateBottomChromeVisibility()
         }
 
         if (isFirstStart) {
@@ -324,6 +320,28 @@ class MainActivity : AppCompatActivity() {
                 stopLocationTrackingService()
             }
         }
+    }
+
+    private fun updateBottomChromeVisibility() {
+        val destinationId = currentDestinationId ?: return
+        val showBottomNav =
+            destinationId !in noNavDestinations &&
+                !isKeyboardVisible &&
+                !isBottomChromeSuppressed
+        val showCreateFab =
+            destinationId !in noCreateFabDestinations &&
+                !isKeyboardVisible &&
+                !isBottomChromeSuppressed
+
+        binding.bottomNavigation.visibility = if (showBottomNav) View.VISIBLE else View.GONE
+        binding.fabCreateFamily.visibility = if (showCreateFab) View.VISIBLE else View.GONE
+        if (showBottomNav) alignCreateFabWithBottomNav()
+    }
+
+    fun setBottomChromeSuppressed(suppressed: Boolean) {
+        if (isBottomChromeSuppressed == suppressed) return
+        isBottomChromeSuppressed = suppressed
+        updateBottomChromeVisibility()
     }
 
     private fun startLocationTrackingService() {

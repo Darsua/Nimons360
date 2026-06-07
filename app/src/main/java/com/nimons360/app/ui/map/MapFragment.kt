@@ -34,6 +34,7 @@ import com.bumptech.glide.request.transition.Transition
 import com.google.android.material.chip.Chip
 import com.google.android.material.search.SearchView
 import com.google.android.material.snackbar.Snackbar
+import com.nimons360.app.MainActivity
 import com.nimons360.app.R
 import com.nimons360.app.data.local.db.entity.FavoriteLocationEntity
 import com.nimons360.app.databinding.FragmentMapBinding
@@ -82,6 +83,8 @@ class MapFragment : Fragment() {
     private var hasAutocentered = false
     private var canPersistMapViewport = false
     private var lastArrowHeading = Float.NaN
+    private var wasLongPressHintVisibleBeforeSearch = false
+    private var isMapChromeHiddenForSearch = false
 
     private val searchResultAdapter = SearchResultAdapter(
         onMemberClick = memberClick@{ userId ->
@@ -279,8 +282,11 @@ class MapFragment : Fragment() {
             searchBackCallback,
         )
         binding.searchView.addTransitionListener { _, _, newState ->
-            searchBackCallback.isEnabled = newState != SearchView.TransitionState.HIDDEN
+            val isSearchVisible = newState != SearchView.TransitionState.HIDDEN
+            searchBackCallback.isEnabled = isSearchVisible
+            updateMapChromeForSearch(isSearchVisible)
         }
+        updateMapChromeForSearch(binding.searchView.isShowing)
         viewModel.searchQuery.value.takeIf { it.isNotBlank() }?.let {
             binding.searchBar.setText(it)
         }
@@ -298,6 +304,31 @@ class MapFragment : Fragment() {
             binding.searchView.hide()
             false
         }
+    }
+
+    private fun updateMapChromeForSearch(isSearchVisible: Boolean) {
+        if (isMapChromeHiddenForSearch == isSearchVisible) return
+        isMapChromeHiddenForSearch = isSearchVisible
+
+        if (isSearchVisible) {
+            wasLongPressHintVisibleBeforeSearch = binding.cardLongPressHint.isVisible
+            binding.fabRecenter.hide()
+            binding.fabAddLocation.hide()
+            binding.cardLongPressHint.isVisible = false
+            (activity as? MainActivity)?.setBottomChromeSuppressed(true)
+            return
+        }
+
+        binding.fabRecenter.show()
+        binding.fabAddLocation.show()
+        (activity as? MainActivity)?.setBottomChromeSuppressed(false)
+
+        val hintWasDismissed = requireContext()
+            .getSharedPreferences(MAP_PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_LONG_PRESS_HINT_SHOWN, false)
+        binding.cardLongPressHint.isVisible =
+            wasLongPressHintVisibleBeforeSearch && !hintWasDismissed
+        wasLongPressHintVisibleBeforeSearch = false
     }
 
     private fun MapView.addMapEventsOverlay() {
@@ -1020,6 +1051,7 @@ class MapFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        (activity as? MainActivity)?.setBottomChromeSuppressed(false)
         binding.rvSearchResults.adapter = null
         binding.mapView.onDetach()
         memberMarkers.clear()
@@ -1039,6 +1071,8 @@ class MapFragment : Fragment() {
         hasAutocentered = false
         canPersistMapViewport = false
         lastArrowHeading = Float.NaN
+        wasLongPressHintVisibleBeforeSearch = false
+        isMapChromeHiddenForSearch = false
         super.onDestroyView()
     }
 
