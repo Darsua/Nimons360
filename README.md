@@ -24,6 +24,7 @@
 * [Application Features](#features)
 * [Screenshots](#screenshots)
 * [How to Run](#how-to-run)
+* [OWASP Mobile Security Analysis](#owasp-mobile-security-analysis)
 * [Task Distribution](#task-distribution)
 * [Work Hours](#work-hours)
 
