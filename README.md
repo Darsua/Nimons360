@@ -78,9 +78,9 @@
 <div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
 
 <p align="justify">This repository is the <b>first capstone project</b> for the IF3210 Mobile App Development (2026) at <a href="https://itb.ac.id" target="_blank">Institut Teknologi Bandung</a>.</p>
-<p align="justify"><b>Nimons360</b> (inspired by <a href="https://intl.life360.com/" target="_blank">Life360</a>) is a real-time, mobile-first family tracking application. Users can create or join family groups using secure codes and share their live geographic coordinates on an interactive map. As family members move, their locations update instantly on the screen, providing continuous, real-time visibility of everyone's whereabouts. The application also tracks and displays device metrics such as battery life, smartphone orientation, and active network connection status.</p>
+<p align="justify"><b>Nimons360</b> (inspired by <a href="https://intl.life360.com/" target="_blank">Life360</a>) is a real-time, mobile-first family safety application. Users can create or join family groups, share invite codes, deep links, or QR codes, and see member positions on an interactive map. As family members move, their locations update through WebSockets, while the application also displays battery level, charging state, smartphone orientation, profile image, and active network connection status.</p>
 
-<p align="justify">Additionally, a real-time video livestreaming feature allows users to broadcast their immediate surroundings directly to their connected family members.</p>
+<p align="justify">The client goes beyond live tracking with marked locations, background location sharing, Firebase Cloud Messaging, profile photo upload, responsive portrait and landscape layouts, Instagram Story sharing from the map, analytics for movement history, customizable map pins, and LiveKit livestreaming for real-time visual context. Marked locations can store names, descriptions, and photos, then be edited, deleted, previewed, or opened in Google Maps.</p>
 
 ---
 
@@ -105,6 +105,8 @@ This project is a native Android application built with Kotlin and structured ar
 | **Play Services Location** | Google's API to accurately fetch the user's real-time GPS coordinates for map positioning. |
 | **LiveKit** | Real-time WebRTC SDK utilized to power the bonus real-time video livestreaming feature. |
 | **Coil & Glide** | Fast, lightweight image loading libraries optimized for fetching and caching images like user avatars and family icons. |
+| **Firebase Cloud Messaging** | Push notification service used for family broadcasts, member greetings, and foreground notification display. |
+| **ZXing & UCrop** | ZXing generates family invite QR codes, while UCrop supports profile and location photo cropping before upload or local storage. |
 | **DataStore & Security Crypto** | Modern preference storage paired with EncryptedSharedPreferences to securely store sensitive data, such as JWT authentication tokens. |
 | **SwipeRefreshLayout** | Native Android UI component providing the standard pull-to-refresh functionality for lists and feeds. |
 
@@ -115,19 +117,37 @@ This project is a native Android application built with Kotlin and structured ar
 <div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
 
 ### Authentication & Profile Management
-Secure your account using JWT token-based login and logout functionalities. The app gracefully handles expired sessions by redirecting users appropriately. Once inside, you can manage your personal profile, view your assigned avatar, and update your display name seamlessly.
+The application requires login before any feature is accessible. JWT tokens are stored in EncryptedSharedPreferences, expired sessions redirect users back to Login, and logout clears the authenticated navigation state. Profile management supports display-name editing, profile photo upload from camera or gallery, notification preferences, location-sharing preferences, analytics access, and custom pin personalization.
 
 ### Family Discovery & Management
-Easily manage your connections by discovering random families or viewing the ones you have already joined directly from the Home screen. You can create brand new families complete with custom icons and shareable 6-character invite codes, or join existing groups. For quick access, pin your most important families to save them locally using Room Database. We also included a dynamic search bar to filter through extensive family lists instantly without endless scrolling.
+Users can discover random families, view joined families, create new families with custom icons, join existing families through 6-character invite codes, and leave families with confirmation. Pinned families are stored locally with Room, while family search keeps long lists manageable. Family invitations can be shared as plain links or branded QR codes, and recipients can open the shared invite directly in the app.
 
 ### Live Interactive Map & Tracking
-Keep tabs on everyone's whereabouts on an interactive map powered by `osmdroid`. As family members move, their locations update in real-time via WebSockets without needing a manual refresh. The map displays your precise compass orientation, detects offline users (hiding members who stop broadcasting for 5 seconds), and even broadcasts the active internet connection type (WiFi or Mobile Data) of each user directly on their detail card.
+The map is powered by `osmdroid` and updates member positions through WebSockets. Presence payloads include GPS coordinates, phone heading, battery level, charging state, network type, and profile image. The current user's marker follows orientation changes, stale members are removed when updates stop, and the map keeps its camera position across navigation. Background location sharing runs through a foreground service so the user's latest position can continue updating after the app leaves the foreground.
 
-### Favorite Locations
-Important spots shouldn't be hard to find. Tap and save critical locations like Home, School, or the local grocery store directly onto the map. These favorite spots are persisted locally and marked with special UI pins for quick identification.
+### Extended Map Locations
+Favorite locations support a full marking workflow. A long press opens a Mark Location bottom sheet with coordinates, name, description, optional photos, current-location selection, and local photo storage. Saved locations appear as star markers, can be opened from the map, edited, deleted, previewed with pinch-to-zoom photos, and opened in Google Maps for navigation.
+
+### Notifications & Greetings
+Firebase Cloud Messaging handles family broadcasts and member greetings. Users can send a message to an entire family, send a targeted greeting to a family member, or use the time-based quick greeting card for Good Morning, Good Afternoon, and Good Night messages. Notifications are displayed in foreground, background, and terminated app states, while a Profile toggle subscribes or unsubscribes the user from notification delivery.
 
 ### Real-Time Livestreaming
 Sometimes a map isn't enough. Powered by the LiveKit Android SDK, family members can start a live video broadcast to share their immediate surroundings with the rest of their group instantly, providing crucial visual context in unfamiliar environments or emergencies.
+
+### Responsive UI
+Key screens support portrait and landscape layouts, including expanded bottom sheets, adjusted map controls, and wider layouts for family details and map interactions.
+
+### Sharing
+Family invites can be shared as links or QR codes. The map can also capture the current visible map surface with PixelCopy and share it to Instagram Story through the native Instagram intent.
+
+### Analytics
+Analytics summarizes movement history through distance totals, average movement, daily history, and exportable location data.
+
+### Custom Pins
+Custom pins let users download pin assets with foreground progress feedback, select a downloaded pin, and persist a personalized marker for the current user's map presence.
+
+### API Documentation
+The root `openapi.yml` documents the REST API used by the Android client. M2 extends the specification with profile photo upload and notification endpoints for subscribing, unsubscribing, sending family broadcasts, and sending member greetings.
 
 ### Global Network Sensing
 Stay informed about your connection stability. The application features a real-time global pop-up detection system that alerts you the moment your device loses internet connectivity, ensuring you are never caught off guard.
@@ -138,12 +158,16 @@ Stay informed about your connection stability. The application features a real-t
 
 <div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
 
-### Authentication & Profile
+The Milestone 1 screenshots use the filenames already present in `/screenshots`. The Milestone 2 tables use placeholder filenames that follow the same lowercase hyphenated style. Once the matching image files are pushed into `/screenshots`, GitHub will render them automatically.
+
+### Milestone 1 Screenshots
+
+#### Authentication & Profile
 | Login | Profile View | Profile Edit |
 | :---: | :---: | :---: |
 | <img src="/screenshots/login.png" width="250px"> | <img src="/screenshots/profile-view.png" width="250px"> | <img src="/screenshots/profile-edit.png" width="250px"> |
 
-### Dashboard & Family Organization
+#### Dashboard & Family Organization
 | Home Dashboard | Discover Families | My Families |
 | :---: | :---: | :---: |
 | <img src="/screenshots/home.png" width="250px"> | <img src="/screenshots/families-all.png" width="250px"> | <img src="/screenshots/families-my.png" width="250px"> |
@@ -152,7 +176,7 @@ Stay informed about your connection stability. The application features a real-t
 | **Family Details (Open)** | **Family Details (Close)** | |
 | <img src="/screenshots/family-detail-open.png" width="250px"> | <img src="/screenshots/family-detail-close.png" width="250px"> | |
 
-### Live Tracking & Maps
+#### Live Tracking & Maps
 | Map View | Map User Info | Map Own Info |
 | :---: | :---: | :---: |
 | <img src="/screenshots/map-view.png" width="250px"> | <img src="/screenshots/map-user-info.png" width="250px"> | <img src="/screenshots/map-own-info.png" width="250px"> |
@@ -161,15 +185,56 @@ Stay informed about your connection stability. The application features a real-t
 | **Map Search** | **Map GPS Off** | **Map GPS Pause** |
 | <img src="/screenshots/map-search.png" width="250px"> | <img src="/screenshots/map-gps-off.png" width="250px"> | <img src="/screenshots/map-gps-pause.png" width="250px"> |
 
-### Network
+#### Network
 | Network Sensing |
 | :---: |
 | <img src="/screenshots/internet-off.png" width="250px"> |
 
-### Real-Time Livestreaming
+#### Real-Time Livestreaming
 | Broadcasting Stream | Viewer Stream |
 | :---: | :---: |
 | <img src="/screenshots/live-broadcaster.png" width="250px"> | <img src="/screenshots/live-viewer.png" width="250px"> |
+
+### Milestone 2 Screenshots
+
+#### Extended Map Locations
+| Mark Location | Location Detail |
+| :---: | :---: |
+| <img src="/screenshots/map-mark-location.png" width="250px"> | <img src="/screenshots/map-location-detail.png" width="250px"> |
+| **Edit Location** | **Photo Preview** |
+| <img src="/screenshots/map-location-edit.png" width="250px"> | <img src="/screenshots/map-location-photo-preview.png" width="250px"> |
+
+#### Notifications & Greetings
+| Family Broadcast | Member Greeting | Notification Preference |
+| :---: | :---: | :---: |
+| <img src="/screenshots/notification-family-broadcast.png" width="250px"> | <img src="/screenshots/notification-member-greeting.png" width="250px"> | <img src="/screenshots/notification-preference.png" width="250px"> |
+| **Foreground Notification** | **Quick Greeting Card** | **Map Greeting Sheet** |
+| <img src="/screenshots/notification-foreground.png" width="250px"> | <img src="/screenshots/notification-quick-greeting.png" width="250px"> | <img src="/screenshots/map-member-greeting.png" width="250px"> |
+
+#### Profile & Family Sharing
+| Profile Photo Upload | Share Family Link | Share Family QR |
+| :---: | :---: | :---: |
+| <img src="/screenshots/profile-photo-upload.png" width="250px"> | <img src="/screenshots/family-share-link.png" width="250px"> | <img src="/screenshots/family-share-qr.png" width="250px"> |
+
+#### Responsive
+| Map Landscape | Family Detail Landscape |
+| :---: | :---: |
+| <img src="/screenshots/map-landscape.png" width="250px"> | <img src="/screenshots/family-detail-landscape.png" width="250px"> |
+
+#### Story Sharing
+| Share Story Confirmation | Instagram Story Composer |
+| :---: | :---: |
+| <img src="/screenshots/map-share-story-confirm.png" width="250px"> | <img src="/screenshots/map-share-instagram-story.png" width="250px"> |
+
+#### Analytics
+| Analytics Overview | Analytics Distance Chart | Analytics CSV Export |
+| :---: | :---: | :---: |
+| <img src="/screenshots/analytics-overview.png" width="250px"> | <img src="/screenshots/analytics-distance-chart.png" width="250px"> | <img src="/screenshots/analytics-csv-export.png" width="250px"> |
+
+#### Custom Pins
+| Customize Pin | Pin Download Progress | Selected Custom Pin |
+| :---: | :---: | :---: |
+| <img src="/screenshots/custom-pin-list.png" width="250px"> | <img src="/screenshots/custom-pin-download-progress.png" width="250px"> | <img src="/screenshots/custom-pin-selected-map.png" width="250px"> |
 
 ---
 
@@ -256,17 +321,15 @@ Overall, Nimons360 has implemented the required OWASP-related security practices
 ### Local Backend (Optional)
 If the provided Labpro server is down, you can host the backend locally using [this repository](https://github.com/Labpro-22/if3210-backend-2026). Adjust the base URL in your Retrofit/WebSocket configuration to point to your local machine.
 
----
-
 ## Task Distribution <a name="task-distribution"></a>
 
 <div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
 
-| NIM | Name | Tasks |
-| :--- | :--- | :--- |
-| 13523002 | Refki Alfarizi | Authentication, Profile Management, Home Dashboard, Create Family, Family Details, Real-Time Livestreaming, LiveKit Infrastructure, Design |
-| 13523004 | Razi Rachman Widyadhana | Live Interactive Map & Tracking, Orientation Sensor, User Pin Info, Favorite Locations, Search & Filter in Map, GPS Status Banner |
-| 13523061 | Darrel Adinarya Sunanda | Discover & Search Families, Families Menu, Local Pinning, Network Sensing Dialog, OpenAPI Specifications |
+| NIM | Name | Milestone 1 Focus | Milestone 2 Focus |
+| :--- | :--- | :--- | :--- |
+| 13523002 | Refki Alfarizi | Authentication, Profile Management, Home Dashboard, Create Family, Family Details, Real-Time Livestreaming, LiveKit Infrastructure, Design | Profile photo upload, family share deep link, family share QR code, customizable pin |
+| 13523004 | Razi Rachman Widyadhana | Live Interactive Map & Tracking, Orientation Sensor, User Pin Info, Favorite Locations, Search & Filter in Map, GPS Status Banner | Extended map locations, responsive map behavior, background location sharing, Instagram Story sharing |
+| 13523061 | Darrel Adinarya Sunanda | Discover & Search Families, Families Menu, Local Pinning, Network Sensing Dialog, OpenAPI Specifications | FCM notifications, broadcast messages, member greetings, notification preference, analytics, OpenAPI M2 update |
 
 ---
 
