@@ -13,14 +13,14 @@ class LocationHistoryRepositoryImpl @Inject constructor(
     private val locationHistoryDao: LocationHistoryDao
 ) : LocationHistoryRepository {
 
-    override fun getAllLocations(): Flow<List<LocationHistoryEntity>> =
-        locationHistoryDao.getAll()
+    override fun getAllLocations(userId: Int): Flow<List<LocationHistoryEntity>> =
+        locationHistoryDao.getAllForUser(userId)
 
-    override fun getRecentLocations(limit: Int): Flow<List<LocationHistoryEntity>> =
-        locationHistoryDao.getRecent(limit)
+    override fun getRecentLocations(userId: Int, limit: Int): Flow<List<LocationHistoryEntity>> =
+        locationHistoryDao.getRecentForUser(userId, limit)
 
-    override suspend fun saveLocation(latitude: Double, longitude: Double, timestamp: Long) {
-        val lastLocation = locationHistoryDao.getLastLocation()
+    override suspend fun saveLocation(userId: Int, latitude: Double, longitude: Double, timestamp: Long) {
+        val lastLocation = locationHistoryDao.getLastLocationForUser(userId)
         val distanceDelta = if (lastLocation != null) {
             val results = FloatArray(1)
             Location.distanceBetween(
@@ -39,6 +39,7 @@ class LocationHistoryRepositoryImpl @Inject constructor(
         if (lastLocation == null || distanceDelta > 30.0 || timeSinceLast >= 30_000L) {
             locationHistoryDao.insert(
                 LocationHistoryEntity(
+                    userId = userId,
                     latitude = latitude,
                     longitude = longitude,
                     timestamp = timestamp,
@@ -48,13 +49,13 @@ class LocationHistoryRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun deleteAll() {
-        locationHistoryDao.deleteAll()
+    override suspend fun deleteAll(userId: Int) {
+        locationHistoryDao.deleteAllForUser(userId)
     }
 
-    override fun getTotalDistanceSince(startTime: Long): Flow<Double> =
-        locationHistoryDao.getTotalDistanceSince(startTime).map { it ?: 0.0 }
+    override fun getTotalDistanceSince(userId: Int, startTime: Long): Flow<Double> =
+        locationHistoryDao.getTotalDistanceSince(userId, startTime).map { it ?: 0.0 }
 
-    override fun getActiveDaysCount(): Flow<Int> =
-        locationHistoryDao.getActiveDaysCount()
+    override fun getActiveDaysCount(userId: Int): Flow<Int> =
+        locationHistoryDao.getActiveDaysCount(userId)
 }
