@@ -162,6 +162,9 @@
     <string name="map_gallery_permission_rationale">Gallery permission is needed to pick photos</string>
     <string name="profile_location_sharing">Share My Location</string>
     <string name="profile_location_sharing_desc">Share location in your families</string>
+    <string name="profile_section_information">Profile information</string>
+    <string name="profile_section_preferences">Preferences</string>
+    <string name="profile_section_account">Account</string>
     <string name="app_version">Version %1$s</string>
     <string name="profile_shared_element">profile_shared_element</string>
     <string name="edit_name">Edit Name</string>

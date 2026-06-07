@@ -737,7 +737,7 @@ class FamilyDetailFragment : Fragment() {
                                 )
                             }
 
-                            if (actionScrollState.canScrollForward) {
+                            if (family.isMember && actionScrollState.canScrollForward) {
                                 Row(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
