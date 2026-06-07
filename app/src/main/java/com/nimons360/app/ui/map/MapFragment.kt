@@ -457,11 +457,9 @@ class MapFragment : Fragment() {
                 bottomNav.height + navBottomMargin + offset
             }
 
-            listOf(binding.fabRecenter, binding.fabShareStory).forEach { fab ->
-                (fab.layoutParams as ViewGroup.MarginLayoutParams).also { params ->
-                    params.bottomMargin = fabBottomMargin
-                    fab.layoutParams = params
-                }
+            (binding.fabRecenter.layoutParams as ViewGroup.MarginLayoutParams).also { params ->
+                params.bottomMargin = fabBottomMargin
+                binding.fabRecenter.layoutParams = params
             }
         }
 
