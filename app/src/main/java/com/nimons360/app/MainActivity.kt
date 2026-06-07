@@ -65,7 +65,8 @@ class MainActivity : AppCompatActivity() {
         R.id.createFamilyFragment,
         R.id.familyDetailFragment,
         R.id.viewerFragment,
-        R.id.broadcastFragment
+        R.id.broadcastFragment,
+        R.id.analyticsFragment
     )
 
     private val noCreateFabDestinations = noNavDestinations + R.id.mapFragment
