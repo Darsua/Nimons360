@@ -17,9 +17,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.nimons360.app.R
 import com.nimons360.app.databinding.BottomSheetMarkLocationBinding
+import com.nimons360.app.util.expandForLandscape
 import com.yalantis.ucrop.UCrop
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
@@ -317,6 +319,11 @@ class MarkLocationBottomSheet : BottomSheetDialogFragment() {
         outState.putStringArrayList(STATE_PHOTO_PATHS, ArrayList(pendingPhotoPaths))
         outState.putStringArrayList(STATE_KEPT_PATHS, ArrayList(keptPaths))
         super.onSaveInstanceState(outState)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (dialog as? BottomSheetDialog)?.expandForLandscape()
     }
 
     private fun onSaveClicked() {

@@ -12,10 +12,12 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.nimons360.app.R
 import com.nimons360.app.databinding.BottomSheetMemberInfoBinding
 import com.nimons360.app.domain.model.MemberPresence
+import com.nimons360.app.util.expandForLandscape
 import com.nimons360.app.util.toAvatarColor
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -129,6 +131,11 @@ class MemberInfoBottomSheet : BottomSheetDialogFragment() {
             binding.ivAvatarPhoto.isVisible = false
             binding.tvAvatar.isVisible = true
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (dialog as? BottomSheetDialog)?.expandForLandscape()
     }
 
     override fun onDestroyView() {

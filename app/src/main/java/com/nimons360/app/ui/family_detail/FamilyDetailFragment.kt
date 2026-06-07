@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -84,6 +85,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -600,13 +602,25 @@ class FamilyDetailFragment : Fragment() {
         onMessageChange: (String) -> Unit,
         onSend: () -> Unit
     ) {
-        androidx.compose.material3.ModalBottomSheet(
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val configuration = LocalConfiguration.current
+        val minimumSheetHeight = if (
+            configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        ) {
+            configuration.screenHeightDp.dp * 0.72f
+        } else {
+            0.dp
+        }
+
+        ModalBottomSheet(
             onDismissRequest = onDismiss,
+            sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = minimumSheetHeight)
                     .padding(start = 20.dp, end = 20.dp, bottom = 36.dp)
             ) {
                 Text(
@@ -692,26 +706,77 @@ class FamilyDetailFragment : Fragment() {
                             .weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(24.dp),
                     ) {
-                        Column(
+                        val actionScrollState = rememberScrollState()
+                        val actionScrollScope = rememberCoroutineScope()
+                        val actionScrollStepPx = with(LocalDensity.current) {
+                            180.dp.roundToPx()
+                        }
+                        Box(
                             modifier = Modifier
                                 .weight(0.9f)
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(bottom = 20.dp),
+                                .fillMaxSize(),
                         ) {
-                            FamilyIdentitySection(family = family)
-                            FamilyInviteSection(
-                                family = family,
-                                onCopyCode = onCopyCode,
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            FamilyActions(
-                                uiState = uiState,
-                                onBroadcast = onBroadcast,
-                                onLiveAction = onLiveAction,
-                                onLeave = onLeave,
-                                onJoin = onJoin,
-                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(actionScrollState)
+                                    .padding(bottom = 64.dp),
+                            ) {
+                                FamilyIdentitySection(family = family)
+                                FamilyInviteSection(
+                                    family = family,
+                                    onCopyCode = onCopyCode,
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                FamilyActions(
+                                    uiState = uiState,
+                                    onBroadcast = onBroadcast,
+                                    onLiveAction = onLiveAction,
+                                    onLeave = onLeave,
+                                    onJoin = onJoin,
+                                )
+                            }
+
+                            if (actionScrollState.canScrollForward) {
+                                Row(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.Transparent,
+                                                    MaterialTheme.colorScheme.background,
+                                                )
+                                            )
+                                        )
+                                        .clickable {
+                                            actionScrollScope.launch {
+                                                actionScrollState.animateScrollTo(
+                                                    (actionScrollState.value + actionScrollStepPx)
+                                                        .coerceAtMost(actionScrollState.maxValue)
+                                                )
+                                            }
+                                        }
+                                        .padding(top = 24.dp, bottom = 10.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.more_actions),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
                         }
 
                         MembersSection(
@@ -1358,6 +1423,11 @@ class FamilyDetailFragment : Fragment() {
         val context = LocalContext.current
         val configuration = LocalConfiguration.current
         val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val minimumSheetHeight = if (isLandscape) {
+            configuration.screenHeightDp.dp * 0.72f
+        } else {
+            0.dp
+        }
         val scrollState = rememberScrollState()
         val appLogoBitmap = remember(context) { QrShareHelper.loadAppLogoBitmap(context) }
 
@@ -1388,6 +1458,7 @@ class FamilyDetailFragment : Fragment() {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = minimumSheetHeight)
                     .padding(start = 20.dp, end = 20.dp, bottom = 36.dp)
                     .verticalScroll(scrollState),
                 horizontalAlignment = Alignment.CenterHorizontally,

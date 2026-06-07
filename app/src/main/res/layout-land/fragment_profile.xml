@@ -6,7 +6,10 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_screen_auth"
+    android:fadeScrollbars="false"
     android:fillViewport="true"
+    android:scrollbarStyle="insideInset"
+    android:scrollbars="vertical"
     android:transitionName="@string/profile_shared_element">
 
     <androidx.constraintlayout.widget.ConstraintLayout

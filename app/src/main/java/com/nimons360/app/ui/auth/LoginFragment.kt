@@ -27,12 +27,14 @@ class LoginFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: LoginViewModel by viewModels()
+    private var isRestoringViewState = true
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
+        isRestoringViewState = true
         _binding = FragmentLoginBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -42,15 +44,9 @@ class LoginFragment : Fragment() {
         setupUi()
         observeState()
         showIncomingFeedbackIfAny()
-        restoreInlineErrors(savedInstanceState)
         if (savedInstanceState == null) {
             playEntranceMotion()
         }
-    }
-
-    private fun restoreInlineErrors(savedInstanceState: Bundle?) {
-        binding.tilEmail.error = savedInstanceState?.getString(STATE_EMAIL_ERROR)
-        binding.tilPassword.error = savedInstanceState?.getString(STATE_PASSWORD_ERROR)
     }
 
     private fun showIncomingFeedbackIfAny() {
@@ -66,10 +62,14 @@ class LoginFragment : Fragment() {
         binding.tilPassword.errorIconDrawable = null
 
         binding.etEmail.doAfterTextChanged {
-            clearInlineErrors()
+            if (!isRestoringViewState) {
+                viewModel.clearInlineErrors()
+            }
         }
         binding.etPassword.doAfterTextChanged {
-            clearInlineErrors()
+            if (!isRestoringViewState) {
+                viewModel.clearInlineErrors()
+            }
         }
 
         // "Done" action on password keyboard triggers sign-in
@@ -84,20 +84,16 @@ class LoginFragment : Fragment() {
     }
 
     private fun submitLogin() {
-        clearInlineErrors()
+        viewModel.clearInlineErrors()
         val email = binding.etEmail.text?.toString()?.trim().orEmpty()
         val password = binding.etPassword.text?.toString().orEmpty()
 
-        var hasError = false
-        if (email.isBlank()) {
-            binding.tilEmail.error = getString(R.string.email_required)
-            hasError = true
+        val emailError = getString(R.string.email_required).takeIf { email.isBlank() }
+        val passwordError = getString(R.string.password_required).takeIf { password.isBlank() }
+        if (emailError != null || passwordError != null) {
+            viewModel.setInlineErrors(emailError, passwordError)
+            return
         }
-        if (password.isBlank()) {
-            binding.tilPassword.error = getString(R.string.password_required)
-            hasError = true
-        }
-        if (hasError) return
 
         viewModel.login(email, password)
     }
@@ -112,31 +108,38 @@ class LoginFragment : Fragment() {
                         LoginUiState.Success -> navigateToHome()
                         is LoginUiState.Error -> {
                             setLoading(false)
-                            showInlineAuthError(state.message)
+                            viewModel.setInlineErrors(
+                                passwordError = mapAuthError(state.message)
+                            )
                             viewModel.resetError()
                         }
                     }
                 }
             }
         }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    viewModel.emailError.collect { error ->
+                        binding.tilEmail.error = error
+                    }
+                }
+                launch {
+                    viewModel.passwordError.collect { error ->
+                        binding.tilPassword.error = error
+                    }
+                }
+            }
+        }
     }
 
-    private fun showInlineAuthError(message: String) {
-        val displayMessage = when {
+    private fun mapAuthError(message: String): String =
+        when {
             message.contains("password", ignoreCase = true) -> message
             message.contains("credential", ignoreCase = true) -> message
             message.contains("401") -> getString(R.string.login_error_invalid_credentials)
             else -> getString(R.string.login_error_invalid_credentials)
         }
-
-        binding.tilEmail.error = null
-        binding.tilPassword.error = displayMessage
-    }
-
-    private fun clearInlineErrors() {
-        binding.tilEmail.error = null
-        binding.tilPassword.error = null
-    }
 
     private fun setLoading(loading: Boolean) {
         binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
@@ -181,10 +184,9 @@ class LoginFragment : Fragment() {
         }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString(STATE_EMAIL_ERROR, binding.tilEmail.error?.toString())
-        outState.putString(STATE_PASSWORD_ERROR, binding.tilPassword.error?.toString())
-        super.onSaveInstanceState(outState)
+    override fun onViewStateRestored(savedInstanceState: Bundle?) {
+        super.onViewStateRestored(savedInstanceState)
+        isRestoringViewState = false
     }
 
     override fun onDestroyView() {
@@ -195,7 +197,5 @@ class LoginFragment : Fragment() {
     companion object {
         private const val ARG_SHOW_SIGNED_OUT_SNACKBAR = "showSignedOutSnackbar"
         private const val ARG_SHOW_SIGNED_IN_SNACKBAR = "showSignedInSnackbar"
-        private const val STATE_EMAIL_ERROR = "loginEmailError"
-        private const val STATE_PASSWORD_ERROR = "loginPasswordError"
     }
 }

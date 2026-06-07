@@ -48,6 +48,7 @@ import com.nimons360.app.ui.livestream.interaction.LivestreamInteractionCodec
 import com.nimons360.app.ui.livestream.interaction.LivestreamInteractionEvent
 import com.nimons360.app.ui.livestream.interaction.ReactionType
 import com.nimons360.app.util.LivePresenceManager
+import com.nimons360.app.util.expandForLandscape
 import dagger.hilt.android.AndroidEntryPoint
 import io.livekit.android.ConnectOptions
 import io.livekit.android.LiveKit
@@ -1026,6 +1027,7 @@ class BroadcastFragment : Fragment() {
 
         updateViewersBottomSheetContent()
         dialog.show()
+        dialog.expandForLandscape()
     }
 
     private fun updateViewersBottomSheetContent() {

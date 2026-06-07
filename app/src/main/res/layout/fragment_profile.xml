@@ -25,7 +25,7 @@
             android:elevation="2dp"
             android:padding="9dp"
             android:src="@drawable/ic_arrow_back"
-            android:tint="@color/on_surface"
+            app:tint="@color/on_surface"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
@@ -135,7 +135,7 @@
                 android:elevation="4dp"
                 android:padding="6dp"
                 android:src="@drawable/ic_edit"
-                android:tint="@color/on_surface" />
+                app:tint="@color/on_surface" />
         </FrameLayout>
 
         <com.google.android.material.card.MaterialCardView
@@ -156,6 +156,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:baselineAligned="false"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="14dp">
@@ -171,7 +172,7 @@
                         android:layout_height="match_parent"
                         android:contentDescription="@string/display_name"
                         android:src="@drawable/ic_person"
-                        android:tint="@color/primary" />
+                        app:tint="@color/primary" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -206,7 +207,7 @@
                     android:elevation="0dp"
                     android:padding="6dp"
                     android:src="@drawable/ic_edit"
-                    android:tint="@color/on_surface" />
+                    app:tint="@color/on_surface" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -228,6 +229,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:baselineAligned="false"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="14dp">
@@ -243,7 +245,7 @@
                         android:layout_height="match_parent"
                         android:contentDescription="@string/email_address"
                         android:src="@drawable/ic_email"
-                        android:tint="@color/primary" />
+                        app:tint="@color/primary" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -304,7 +306,7 @@
                         android:layout_height="match_parent"
                         android:contentDescription="@string/profile_location_sharing"
                         android:src="@drawable/ic_my_location"
-                        android:tint="@color/primary" />
+                        app:tint="@color/primary" />
                 </FrameLayout>
 
                 <LinearLayout
@@ -371,7 +373,7 @@
                         android:layout_height="match_parent"
                         android:contentDescription="@string/notifications"
                         android:src="@drawable/ic_notifications"
-                        android:tint="@color/primary" />
+                        app:tint="@color/primary" />
                 </FrameLayout>
 
                 <LinearLayout

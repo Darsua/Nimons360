@@ -13,6 +13,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.nimons360.app.databinding.BottomSheetEditNameBinding
+import com.nimons360.app.util.expandForLandscape
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
@@ -96,6 +97,11 @@ class EditNameBottomSheet : BottomSheetDialogFragment() {
         binding.btnSave.isEnabled = !loading
         binding.btnCancel.isEnabled = !loading
         binding.tilName.isEnabled = !loading
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (dialog as? BottomSheetDialog)?.expandForLandscape(minHeightRatio = 0.55f)
     }
 
     override fun onDestroyView() {

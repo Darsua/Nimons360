@@ -37,6 +37,7 @@ import com.nimons360.app.ui.livestream.interaction.LivestreamInteractionCodec
 import com.nimons360.app.ui.livestream.interaction.LivestreamInteractionEvent
 import com.nimons360.app.ui.livestream.interaction.ReactionType
 import com.nimons360.app.util.loadAvatar
+import com.nimons360.app.util.expandForLandscape
 import dagger.hilt.android.AndroidEntryPoint
 import io.livekit.android.LiveKit
 import io.livekit.android.events.RoomEvent
@@ -698,6 +699,7 @@ class ViewerFragment : Fragment() {
 
         updateViewersBottomSheetContent()
         dialog.show()
+        dialog.expandForLandscape()
     }
 
     private fun updateViewersBottomSheetContent() {

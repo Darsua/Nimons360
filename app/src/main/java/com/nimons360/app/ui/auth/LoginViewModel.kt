@@ -1,5 +1,6 @@
 package com.nimons360.app.ui.auth
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.messaging.FirebaseMessaging
@@ -19,11 +20,26 @@ import javax.inject.Inject
 class LoginViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val notificationRepository: NotificationRepository,
-    private val preferencesManager: PreferencesManager
+    private val preferencesManager: PreferencesManager,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<LoginUiState>(LoginUiState.Idle)
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
+
+    val emailError: StateFlow<String?> =
+        savedStateHandle.getStateFlow(STATE_EMAIL_ERROR, null)
+    val passwordError: StateFlow<String?> =
+        savedStateHandle.getStateFlow(STATE_PASSWORD_ERROR, null)
+
+    fun setInlineErrors(emailError: String? = null, passwordError: String? = null) {
+        savedStateHandle[STATE_EMAIL_ERROR] = emailError
+        savedStateHandle[STATE_PASSWORD_ERROR] = passwordError
+    }
+
+    fun clearInlineErrors() {
+        setInlineErrors()
+    }
 
     fun login(email: String, password: String) {
         viewModelScope.launch {
@@ -59,5 +75,10 @@ class LoginViewModel @Inject constructor(
         if (_uiState.value is LoginUiState.Error) {
             _uiState.value = LoginUiState.Idle
         }
+    }
+
+    private companion object {
+        const val STATE_EMAIL_ERROR = "loginEmailError"
+        const val STATE_PASSWORD_ERROR = "loginPasswordError"
     }
 }
