@@ -6,6 +6,8 @@ import com.nimons360.app.data.repository.FamilyRepository
 import com.nimons360.app.data.repository.FamilyRepositoryImpl
 import com.nimons360.app.data.repository.LivestreamRepository
 import com.nimons360.app.data.repository.LivestreamRepositoryImpl
+import com.nimons360.app.data.repository.LocationHistoryRepository
+import com.nimons360.app.data.repository.LocationHistoryRepositoryImpl
 import com.nimons360.app.data.repository.NotificationRepository
 import com.nimons360.app.data.repository.NotificationRepositoryImpl
 import com.nimons360.app.data.repository.UserRepository
@@ -42,4 +44,10 @@ abstract class RepositoryModule {
     abstract fun bindNotificationRepository(
         notificationRepositoryImpl: NotificationRepositoryImpl
     ): NotificationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLocationHistoryRepository(
+        locationHistoryRepositoryImpl: LocationHistoryRepositoryImpl
+    ): LocationHistoryRepository
 }
