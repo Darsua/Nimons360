@@ -341,11 +341,11 @@ If the provided Labpro server is down, you can host the backend locally using [t
 
 <div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
 
-| NIM | Name | Preparation (Hours) | Work (Hours) |
-| :--- | :--- | :---: | :---: |
-| 13523002 | Refki Alfarizi | 14 | 54 |
-| 13523004 | Razi Rachman Widyadhana | 8 | 30 |
-| 13523061 | Darrel Adinarya Sunanda | 6 | 26 |
+| NIM | Name | M1 Preparation (Hours) | M1 Work (Hours) | M2 Preparation (Hours) | M2 Work (Hours) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| 13523002 | Refki Alfarizi | 14 | 54 | 16 | 58 |
+| 13523004 | Razi Rachman Widyadhana | 8 | 30 | 8 | 51 |
+| 13523061 | Darrel Adinarya Sunanda | 6 | 26 | 6 | 43 |
 ---
 
 <p align="center">
