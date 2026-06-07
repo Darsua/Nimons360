@@ -236,12 +236,18 @@
     <string name="no_network_title">No Internet Connection</string>
     <string name="no_network_message">Please check your internet connection to continue using Nimons360.</string>
 
-    <!-- Share Family -->
+    <string name="broadcast_notification">Broadcast notification</string>
     <string name="share_family">Share Family</string>
     <string name="share_qr">Share QR</string>
     <string name="share_link">Share Link</string>
     <string name="scan_to_join">Scan to join</string>
     <string name="share_preparing">Preparing share…</string>
+
+    <!-- Instagram Story Share (B3) -->
+    <string name="facebook_app_id">2066272910595909</string>
+    <string name="fb_login_protocol_scheme">fb2066272910595909</string>
+    <string name="map_share_story">Share to Instagram Story</string>
+    <string name="map_share_story_not_installed">Instagram is not installed</string>
 
     <!-- Deep Link Join -->
     <string name="deep_link_join_title">Join family?</string>

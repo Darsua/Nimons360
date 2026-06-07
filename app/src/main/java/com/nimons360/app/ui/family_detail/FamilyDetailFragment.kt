@@ -104,6 +104,8 @@ import com.nimons360.app.R
 import com.nimons360.app.domain.model.FamilyDetail
 import com.nimons360.app.domain.model.FamilyMember
 import com.nimons360.app.ui.components.AvatarImage
+import com.nimons360.app.ui.components.SendNotificationBottomSheet
+import com.nimons360.app.ui.components.getDefaultGreeting
 import com.nimons360.app.ui.theme.Nimons360Theme
 import com.nimons360.app.util.QrShareHelper
 import com.nimons360.app.util.toAvatarColor
@@ -719,84 +721,6 @@ class FamilyDetailFragment : Fragment() {
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-
-    private fun getDefaultGreeting(): String {
-        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        return when (hour) {
-            in 0..11 -> "Good Morning!"
-            in 12..17 -> "Good Afternoon!"
-            else -> "Good Night!"
-        }
-    }
-
-    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-    @Composable
-    private fun SendNotificationBottomSheet(
-        isBroadcast: Boolean,
-        onDismiss: () -> Unit,
-        message: String,
-        onMessageChange: (String) -> Unit,
-        onSend: () -> Unit
-    ) {
-        androidx.compose.material3.ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, bottom = 36.dp)
-            ) {
-                Text(
-                    text = if (isBroadcast) "Broadcast Message" else "Send Greeting",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-                    val quickGreeting = when (hour) {
-                        in 0..11 -> "Good Morning!"
-                        in 12..17 -> "Good Afternoon!"
-                        else -> "Good Night!"
-                    }
-                    Button(
-                        onClick = {
-                            onMessageChange(quickGreeting)
-                            onSend()
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
-                    ) {
-                        Text("Quick: $quickGreeting")
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                OutlinedTextField(
-                    value = message,
-                    onValueChange = onMessageChange,
-                    placeholder = { Text("Custom message...") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Button(
-                    onClick = onSend,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = message.isNotBlank()
-                ) {
-                    Text("Send")
                 }
             }
         }
