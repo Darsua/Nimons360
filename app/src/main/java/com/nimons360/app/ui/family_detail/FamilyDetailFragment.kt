@@ -16,6 +16,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -93,7 +94,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.zIndex
 import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -277,199 +277,57 @@ class FamilyDetailFragment : Fragment() {
 
                                 uiState.family != null -> {
                                     val family = requireNotNull(uiState.family)
-                                    val familyScrollState = rememberScrollState()
-                                    Column(
+                                    FamilyDetailContent(
+                                        uiState = uiState,
+                                        onBack = { findNavController().navigateUp() },
+                                        onShare = if (
+                                            family.isMember &&
+                                            !family.familyCode.isNullOrBlank()
+                                        ) {
+                                            { showShareSheet = true }
+                                        } else {
+                                            null
+                                        },
+                                        onCopyCode = {
+                                            clipboardManager.setText(
+                                                AnnotatedString(family.familyCode.orEmpty())
+                                            )
+                                            coroutineScope.launch {
+                                                snackbarHostState.showSnackbar(
+                                                    getString(R.string.family_code_copied)
+                                                )
+                                            }
+                                        },
+                                        onMemberClick = { member ->
+                                            if (member.id != uiState.currentUserId) {
+                                                selectedMemberIdForGreeting = member.id
+                                                showSendNotificationSheet = true
+                                            }
+                                        },
+                                        onBroadcast = {
+                                            selectedMemberIdForGreeting = null
+                                            showSendNotificationSheet = true
+                                        },
+                                        onLiveAction = {
+                                            val destination = if (uiState.isLive) {
+                                                R.id.viewerFragment
+                                            } else {
+                                                R.id.broadcastFragment
+                                            }
+                                            findNavController().navigate(
+                                                destination,
+                                                bundleOf("familyId" to family.id),
+                                            )
+                                        },
+                                        onLeave = { showLeaveDialog = true },
+                                        onJoin = { showJoinDialog = true },
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .graphicsLayer(
                                                 alpha = contentAlpha,
                                                 translationY = contentOffsetY
                                             )
-                                            .verticalScroll(familyScrollState)
-                                    ) {
-                                        TopBar(
-                                            onBack = { findNavController().navigateUp() },
-                                            onShare = if (family.isMember && !family.familyCode.isNullOrBlank()) {
-                                                { showShareSheet = true }
-                                            } else null,
-                                            modifier = Modifier
-                                                .zIndex(10f)
-                                                .graphicsLayer {
-                                                    translationY = familyScrollState.value.toFloat()
-                                                }
-                                        )
-                                        Spacer(modifier = Modifier.height(10.dp))
-
-                                        FamilyIdentitySection(family = family)
-
-                                        if (family.isMember && !family.familyCode.isNullOrBlank()) {
-                                            Spacer(modifier = Modifier.height(12.dp))
-                                            FamilyInviteCodeCard(
-                                                code = family.familyCode.orEmpty(),
-                                                onCopyCode = {
-                                                    clipboardManager.setText(AnnotatedString(family.familyCode.orEmpty()))
-                                                    coroutineScope.launch {
-                                                        snackbarHostState.showSnackbar(
-                                                            getString(R.string.family_code_copied)
-                                                        )
-                                                    }
-                                                }
-                                            )
-                                        }
-
-                                        Spacer(modifier = Modifier.height(20.dp))
-
-                                        MembersSection(
-                                            family = family,
-                                            currentUserId = uiState.currentUserId,
-                                            onMemberClick = { member ->
-                                                if (member.id != uiState.currentUserId) {
-                                                    selectedMemberIdForGreeting = member.id
-                                                    showSendNotificationSheet = true
-                                                }
-                                            }
-                                        )
-
-                                        Spacer(modifier = Modifier.height(16.dp))
-
-                                        if (family.isMember) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    selectedMemberIdForGreeting = null
-                                                    showSendNotificationSheet = true
-                                                },
-                                                enabled = !uiState.isSubmitting,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(52.dp),
-                                                shape = RoundedCornerShape(16.dp)
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(id = R.drawable.ic_notifications),
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Text(
-                                                    text = "Broadcast Message",
-                                                    fontWeight = FontWeight.Bold,
-                                                    modifier = Modifier.weight(1f, fill = false),
-                                                    maxLines = 1,
-                                                )
-                                            }
-
-                                            Spacer(modifier = Modifier.height(10.dp))
-
-                                            Button(
-                                                onClick = {
-                                                    if (uiState.isLive) {
-                                                        findNavController().navigate(
-                                                            R.id.viewerFragment,
-                                                            bundleOf("familyId" to family.id),
-                                                        )
-                                                    } else {
-                                                        findNavController().navigate(
-                                                            R.id.broadcastFragment,
-                                                            bundleOf("familyId" to family.id),
-                                                        )
-                                                    }
-                                                },
-                                                enabled = !uiState.isSubmitting,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(52.dp),
-                                                shape = RoundedCornerShape(16.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = if (uiState.isLive) {
-                                                        colorResource(R.color.primary)
-                                                    } else {
-                                                        colorResource(R.color.secondary_container)
-                                                    },
-                                                    contentColor = if (uiState.isLive) {
-                                                        colorResource(R.color.on_primary)
-                                                    } else {
-                                                        colorResource(R.color.on_secondary_container)
-                                                    },
-                                                ),
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(id = R.drawable.ic_videocam),
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Text(
-                                                    text = if (uiState.isLive) {
-                                                        uiState.liveHostName?.takeIf { it.isNotBlank() }
-                                                            ?.let {
-                                                                getString(
-                                                                    R.string.watch_member_live,
-                                                                    it,
-                                                                )
-                                                            }
-                                                            ?: getString(R.string.watch_live)
-                                                    } else {
-                                                        getString(R.string.go_live)
-                                                    },
-                                                    fontWeight = FontWeight.Bold,
-                                                    modifier = Modifier.weight(1f, fill = false),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-
-                                            Spacer(modifier = Modifier.height(10.dp))
-
-                                            Button(
-                                                onClick = { showLeaveDialog = true },
-                                                enabled = !uiState.isSubmitting,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(52.dp),
-                                                shape = RoundedCornerShape(12.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = colorResource(R.color.signout_container),
-                                                    contentColor = colorResource(R.color.signout_text)
-                                                ),
-                                                border = BorderStroke(
-                                                    width = 1.dp,
-                                                    color = colorResource(R.color.signout_text)
-                                                ),
-                                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(id = R.drawable.ic_logout),
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Text(
-                                                    text = stringResource(R.string.leave_family),
-                                                    fontWeight = FontWeight.SemiBold
-                                                )
-                                            }
-                                        } else {
-                                            Button(
-                                                onClick = { showJoinDialog = true },
-                                                enabled = !uiState.isSubmitting,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(54.dp),
-                                                shape = RoundedCornerShape(20.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = MaterialTheme.colorScheme.primary,
-                                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                                )
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.join_family),
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                        }
-
-                                        Spacer(modifier = Modifier.height(24.dp))
-                                    }
+                                    )
                                 }
                             }
                         }
@@ -803,10 +661,250 @@ class FamilyDetailFragment : Fragment() {
     }
 
     @Composable
+    private fun FamilyDetailContent(
+        uiState: FamilyDetailUiState,
+        onBack: () -> Unit,
+        onShare: (() -> Unit)?,
+        onCopyCode: () -> Unit,
+        onMemberClick: (FamilyMember) -> Unit,
+        onBroadcast: () -> Unit,
+        onLiveAction: () -> Unit,
+        onLeave: () -> Unit,
+        onJoin: () -> Unit,
+        modifier: Modifier = Modifier,
+    ) {
+        val family = requireNotNull(uiState.family)
+
+        BoxWithConstraints(modifier = modifier) {
+            val useTwoPaneLayout = maxWidth >= 600.dp
+
+            Column(modifier = Modifier.fillMaxSize()) {
+                TopBar(
+                    onBack = onBack,
+                    onShare = onShare,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                if (useTwoPaneLayout) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(0.9f)
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(bottom = 20.dp),
+                        ) {
+                            FamilyIdentitySection(family = family)
+                            FamilyInviteSection(
+                                family = family,
+                                onCopyCode = onCopyCode,
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            FamilyActions(
+                                uiState = uiState,
+                                onBroadcast = onBroadcast,
+                                onLiveAction = onLiveAction,
+                                onLeave = onLeave,
+                                onJoin = onJoin,
+                            )
+                        }
+
+                        MembersSection(
+                            family = family,
+                            currentUserId = uiState.currentUserId,
+                            onMemberClick = onMemberClick,
+                            modifier = Modifier
+                                .weight(1.1f)
+                                .fillMaxSize()
+                                .padding(bottom = 12.dp),
+                            expandList = true,
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        FamilyIdentitySection(family = family)
+                        FamilyInviteSection(
+                            family = family,
+                            onCopyCode = onCopyCode,
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
+                        MembersSection(
+                            family = family,
+                            currentUserId = uiState.currentUserId,
+                            onMemberClick = onMemberClick,
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        FamilyActions(
+                            uiState = uiState,
+                            onBroadcast = onBroadcast,
+                            onLiveAction = onLiveAction,
+                            onLeave = onLeave,
+                            onJoin = onJoin,
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun FamilyInviteSection(
+        family: FamilyDetail,
+        onCopyCode: () -> Unit,
+    ) {
+        if (family.isMember && !family.familyCode.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            FamilyInviteCodeCard(
+                code = family.familyCode.orEmpty(),
+                onCopyCode = onCopyCode,
+            )
+        }
+    }
+
+    @Composable
+    private fun FamilyActions(
+        uiState: FamilyDetailUiState,
+        onBroadcast: () -> Unit,
+        onLiveAction: () -> Unit,
+        onLeave: () -> Unit,
+        onJoin: () -> Unit,
+    ) {
+        val family = requireNotNull(uiState.family)
+
+        if (family.isMember) {
+            OutlinedButton(
+                onClick = onBroadcast,
+                enabled = !uiState.isSubmitting,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_notifications),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Broadcast Message",
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f, fill = false),
+                    maxLines = 1,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Button(
+                onClick = onLiveAction,
+                enabled = !uiState.isSubmitting,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (uiState.isLive) {
+                        colorResource(R.color.primary)
+                    } else {
+                        colorResource(R.color.secondary_container)
+                    },
+                    contentColor = if (uiState.isLive) {
+                        colorResource(R.color.on_primary)
+                    } else {
+                        colorResource(R.color.on_secondary_container)
+                    },
+                ),
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_videocam),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (uiState.isLive) {
+                        uiState.liveHostName
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { getString(R.string.watch_member_live, it) }
+                            ?: getString(R.string.watch_live)
+                    } else {
+                        getString(R.string.go_live)
+                    },
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f, fill = false),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Button(
+                onClick = onLeave,
+                enabled = !uiState.isSubmitting,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colorResource(R.color.signout_container),
+                    contentColor = colorResource(R.color.signout_text),
+                ),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = colorResource(R.color.signout_text),
+                ),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_logout),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.leave_family),
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        } else {
+            Button(
+                onClick = onJoin,
+                enabled = !uiState.isSubmitting,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            ) {
+                Text(
+                    text = stringResource(R.string.join_family),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+
+    @Composable
     private fun TopBar(
         onBack: () -> Unit,
-        onShare: (() -> Unit)? = null,
         modifier: Modifier = Modifier,
+        onShare: (() -> Unit)? = null,
     ) {
         Row(
             modifier = modifier.fillMaxWidth(),
@@ -1020,9 +1118,11 @@ class FamilyDetailFragment : Fragment() {
     private fun MembersSection(
         family: FamilyDetail,
         currentUserId: Int?,
-        onMemberClick: (FamilyMember) -> Unit
+        onMemberClick: (FamilyMember) -> Unit,
+        modifier: Modifier = Modifier,
+        expandList: Boolean = false,
     ) {
-        Column {
+        Column(modifier = modifier) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1050,7 +1150,13 @@ class FamilyDetailFragment : Fragment() {
             if (family.isMember) {
                 if (family.members.isEmpty()) {
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = if (expandList) {
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        } else {
+                            Modifier.fillMaxWidth()
+                        },
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLowest,
                         shadowElevation = 1.dp
@@ -1063,23 +1169,40 @@ class FamilyDetailFragment : Fragment() {
                         )
                     }
                 } else {
+                    val listModifier = if (expandList) {
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 152.dp)
+                    }
                     MemberList(
                         members = family.members,
                         currentUserId = currentUserId,
                         onMemberClick = onMemberClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 152.dp)
+                        modifier = listModifier,
                     )
                 }
             } else {
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = if (expandList) {
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    } else {
+                        Modifier.fillMaxWidth()
+                    },
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     shadowElevation = 1.dp
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .then(if (expandList) Modifier.fillMaxSize() else Modifier)
+                            .padding(14.dp),
+                    ) {
                         Text(
                             text = stringResource(R.string.not_a_member),
                             style = MaterialTheme.typography.labelLarge,
@@ -1094,13 +1217,20 @@ class FamilyDetailFragment : Fragment() {
                                 style = MaterialTheme.typography.bodySmall
                             )
                         } else {
+                            val listModifier = if (expandList) {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            } else {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 152.dp)
+                            }
                             MemberList(
                                 members = family.members,
                                 currentUserId = currentUserId,
                                 onMemberClick = onMemberClick,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = 152.dp)
+                                modifier = listModifier,
                             )
                         }
 

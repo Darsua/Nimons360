@@ -42,7 +42,9 @@ class CreateFamilyFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         setupUi()
         observeState()
-        playEntranceMotion()
+        if (savedInstanceState == null) {
+            playEntranceMotion()
+        }
     }
 
     private fun setupUi() {
@@ -57,6 +59,11 @@ class CreateFamilyFragment : Fragment() {
         binding.rvIconOptions.adapter = iconAdapter
         iconAdapter.submitIcons(viewModel.iconOptions)
 
+        val restoredFamilyName = viewModel.uiState.value.familyName
+        if (binding.etFamilyName.text?.toString() != restoredFamilyName) {
+            binding.etFamilyName.setText(restoredFamilyName)
+            binding.etFamilyName.setSelection(restoredFamilyName.length)
+        }
         binding.etFamilyName.doAfterTextChanged {
             viewModel.onFamilyNameChanged(it?.toString().orEmpty())
         }
@@ -72,7 +79,11 @@ class CreateFamilyFragment : Fragment() {
                     viewModel.uiState.collect { state ->
                         binding.tilFamilyName.error = state.nameError
 
-                        binding.tvNameCounter.text = "${state.familyName.length}/40"
+                        binding.tvNameCounter.text = getString(
+                            R.string.family_name_counter,
+                            state.familyName.length,
+                            MAX_FAMILY_NAME_LENGTH,
+                        )
 
                         binding.btnCreateFamily.isEnabled = !state.isSubmitting
                         binding.progressBar.visibility = if (state.isSubmitting) View.VISIBLE else View.GONE
@@ -135,5 +146,9 @@ class CreateFamilyFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    private companion object {
+        const val MAX_FAMILY_NAME_LENGTH = 40
     }
 }

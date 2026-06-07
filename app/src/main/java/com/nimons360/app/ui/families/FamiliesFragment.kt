@@ -12,6 +12,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -51,7 +52,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -122,18 +126,28 @@ class FamiliesFragment : Fragment() {
                 val listState = rememberLazyListState()
                 val snackbarHostState = remember { SnackbarHostState() }
                 val refreshState = rememberPullToRefreshState()
-                val enterAnim = remember { Animatable(0f) }
+                val enterAnim = remember {
+                    Animatable(if (savedInstanceState == null) 0f else 1f)
+                }
+                var previousFilterMode by rememberSaveable {
+                    mutableStateOf(viewState.filterMode)
+                }
                 val retryLabel = stringResource(R.string.retry)
 
-                LaunchedEffect(Unit) {
-                    enterAnim.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(durationMillis = 300)
-                    )
+                LaunchedEffect(savedInstanceState) {
+                    if (savedInstanceState == null) {
+                        enterAnim.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = 300)
+                        )
+                    }
                 }
 
                 LaunchedEffect(viewState.filterMode) {
-                    listState.scrollToItem(0)
+                    if (previousFilterMode != viewState.filterMode) {
+                        listState.scrollToItem(0)
+                        previousFilterMode = viewState.filterMode
+                    }
                 }
 
                 LaunchedEffect(viewState.error) {
@@ -171,41 +185,41 @@ class FamiliesFragment : Fragment() {
                                 .padding(bottom = 16.dp)
                         )
 
-                        OutlinedTextField(
-                            value = viewState.searchQuery,
-                            onValueChange = { viewModel.onSearchQueryChanged(it) },
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            placeholder = { Text(stringResource(R.string.search_by_family_name)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = stringResource(R.string.search)
-                                )
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp)
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(horizontal = 16.dp)
                         ) {
-                            FilterChip(
-                                selected = viewState.filterMode == FilterMode.ALL,
-                                onClick = { viewModel.onFilterModeChanged(FilterMode.ALL) },
-                                label = { Text(stringResource(R.string.all_families)) }
-                            )
-                            FilterChip(
-                                selected = viewState.filterMode == FilterMode.MY_FAMILIES,
-                                onClick = { viewModel.onFilterModeChanged(FilterMode.MY_FAMILIES) },
-                                label = { Text(stringResource(R.string.my_families)) }
-                            )
+                            if (maxWidth >= 600.dp) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                                ) {
+                                    FamilySearchField(
+                                        query = viewState.searchQuery,
+                                        onQueryChanged = viewModel::onSearchQueryChanged,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    FamilyFilters(
+                                        selectedMode = viewState.filterMode,
+                                        onModeSelected = viewModel::onFilterModeChanged
+                                    )
+                                }
+                            } else {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    FamilySearchField(
+                                        query = viewState.searchQuery,
+                                        onQueryChanged = viewModel::onSearchQueryChanged,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    FamilyFilters(
+                                        selectedMode = viewState.filterMode,
+                                        onModeSelected = viewModel::onFilterModeChanged
+                                    )
+                                }
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -337,6 +351,51 @@ class FamiliesFragment : Fragment() {
                     )
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun FamilySearchField(
+        query: String,
+        onQueryChanged: (String) -> Unit,
+        modifier: Modifier = Modifier,
+    ) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChanged,
+            modifier = modifier,
+            placeholder = { Text(stringResource(R.string.search_by_family_name)) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = stringResource(R.string.search)
+                )
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp)
+        )
+    }
+
+    @Composable
+    private fun FamilyFilters(
+        selectedMode: FilterMode,
+        onModeSelected: (FilterMode) -> Unit,
+        modifier: Modifier = Modifier,
+    ) {
+        Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = selectedMode == FilterMode.ALL,
+                onClick = { onModeSelected(FilterMode.ALL) },
+                label = { Text(stringResource(R.string.all_families)) }
+            )
+            FilterChip(
+                selected = selectedMode == FilterMode.MY_FAMILIES,
+                onClick = { onModeSelected(FilterMode.MY_FAMILIES) },
+                label = { Text(stringResource(R.string.my_families)) }
+            )
         }
     }
 }

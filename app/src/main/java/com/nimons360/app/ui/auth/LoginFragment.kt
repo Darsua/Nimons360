@@ -42,7 +42,15 @@ class LoginFragment : Fragment() {
         setupUi()
         observeState()
         showIncomingFeedbackIfAny()
-        playEntranceMotion()
+        restoreInlineErrors(savedInstanceState)
+        if (savedInstanceState == null) {
+            playEntranceMotion()
+        }
+    }
+
+    private fun restoreInlineErrors(savedInstanceState: Bundle?) {
+        binding.tilEmail.error = savedInstanceState?.getString(STATE_EMAIL_ERROR)
+        binding.tilPassword.error = savedInstanceState?.getString(STATE_PASSWORD_ERROR)
     }
 
     private fun showIncomingFeedbackIfAny() {
@@ -173,6 +181,12 @@ class LoginFragment : Fragment() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(STATE_EMAIL_ERROR, binding.tilEmail.error?.toString())
+        outState.putString(STATE_PASSWORD_ERROR, binding.tilPassword.error?.toString())
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
@@ -181,5 +195,7 @@ class LoginFragment : Fragment() {
     companion object {
         private const val ARG_SHOW_SIGNED_OUT_SNACKBAR = "showSignedOutSnackbar"
         private const val ARG_SHOW_SIGNED_IN_SNACKBAR = "showSignedInSnackbar"
+        private const val STATE_EMAIL_ERROR = "loginEmailError"
+        private const val STATE_PASSWORD_ERROR = "loginPasswordError"
     }
 }

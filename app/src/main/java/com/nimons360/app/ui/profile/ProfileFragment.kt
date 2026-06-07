@@ -85,6 +85,9 @@ class ProfileFragment : Fragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        cameraImageUri = savedInstanceState
+            ?.getString(STATE_CAMERA_IMAGE_URI)
+            ?.let(Uri::parse)
 
         val surfaceColor = MaterialColors.getColor(
             requireContext(),
@@ -274,6 +277,11 @@ class ProfileFragment : Fragment() {
         uCropLauncher.launch(uCropIntent)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(STATE_CAMERA_IMAGE_URI, cameraImageUri?.toString())
+        super.onSaveInstanceState(outState)
+    }
+
     private fun showLoading() {
         binding.progressBar.visibility = View.VISIBLE
         binding.contentGroup.visibility = View.INVISIBLE
@@ -357,5 +365,6 @@ class ProfileFragment : Fragment() {
 
     companion object {
         private const val ARG_SHOW_SIGNED_OUT_SNACKBAR = "showSignedOutSnackbar"
+        private const val STATE_CAMERA_IMAGE_URI = "profileCameraImageUri"
     }
 }

@@ -20,15 +20,28 @@ import kotlinx.coroutines.launch
 class FamiliesViewModel @Inject constructor(
     private val repository: FamilyRepository,
     private val pinnedFamilyDao: PinnedFamilyDao,
-    savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private val isLoading = MutableStateFlow(true)
     private val isRefreshing = MutableStateFlow(false)
     private val error = MutableStateFlow<String?>(null)
     private val baseFamilies = MutableStateFlow<List<UiFamily>>(emptyList())
-    private val searchQuery = MutableStateFlow("")
-    private val filterMode = MutableStateFlow(FilterMode.ALL)
+    private val searchQuery = MutableStateFlow(
+        savedStateHandle[STATE_SEARCH_QUERY] ?: ""
+    )
+    private val filterMode = MutableStateFlow(
+        savedStateHandle.get<String>(STATE_FILTER_MODE)
+            ?.let { stored -> runCatching { FilterMode.valueOf(stored) }.getOrNull() }
+            ?: if (
+                savedStateHandle.get<String>("initialFilter")
+                    .equals("my_families", ignoreCase = true)
+            ) {
+                FilterMode.MY_FAMILIES
+            } else {
+                FilterMode.ALL
+            }
+    )
 
     private val filtersFlow = combine(searchQuery, filterMode) { query, filter ->
         Pair(query, filter)
@@ -72,10 +85,6 @@ class FamiliesViewModel @Inject constructor(
     )
 
     init {
-        val initialFilter = savedStateHandle.get<String>("initialFilter").orEmpty()
-        if (initialFilter.equals("my_families", ignoreCase = true)) {
-            filterMode.value = FilterMode.MY_FAMILIES
-        }
         fetchFamilies()
     }
 
@@ -111,10 +120,12 @@ class FamiliesViewModel @Inject constructor(
     }
 
     fun onSearchQueryChanged(query: String) {
+        savedStateHandle[STATE_SEARCH_QUERY] = query
         searchQuery.value = query
     }
 
     fun onFilterModeChanged(mode: FilterMode) {
+        savedStateHandle[STATE_FILTER_MODE] = mode.name
         filterMode.value = mode
     }
 
@@ -126,5 +137,10 @@ class FamiliesViewModel @Inject constructor(
                 pinnedFamilyDao.pin(PinnedFamilyEntity(familyId))
             }
         }
+    }
+
+    private companion object {
+        const val STATE_SEARCH_QUERY = "familiesSearchQuery"
+        const val STATE_FILTER_MODE = "familiesFilterMode"
     }
 }
