@@ -11,7 +11,7 @@
   ·
 <a href="/openapi.yml">OpenAPI Specs</a>
     ·
-<a href="/docs/Tugas%20Besar%201%20Android%20IF3210%202026.pdf">Project Specification (Bahasa Indonesia)</a>
+<a href="/docs">Project Specification (Bahasa Indonesia)</a>
 </p>
 
 ---
@@ -23,8 +23,8 @@
 * [Tech Stack](#tech-stack)
 * [Application Features](#features)
 * [Screenshots](#screenshots)
-* [How to Run](#how-to-run)
 * [OWASP Mobile Security Analysis](#owasp-mobile-security-analysis)
+* [How to Run](#how-to-run)
 * [Task Distribution](#task-distribution)
 * [Work Hours](#work-hours)
 
@@ -170,6 +170,69 @@ Stay informed about your connection stability. The application features a real-t
 | Broadcasting Stream | Viewer Stream |
 | :---: | :---: |
 | <img src="/screenshots/live-broadcaster.png" width="250px"> | <img src="/screenshots/live-viewer.png" width="250px"> |
+
+---
+
+## OWASP Mobile Security Analysis <a name="owasp-mobile-security-analysis"></a>
+
+<div align="right">(<a href="#table-of-contents">back to top</a>)</div>
+
+This section documents the implementation and analysis of mobile security practices in Nimons360 based on **OWASP Top 10 Mobile 2024**. The analysis focuses on **M4: Insufficient Input/Output Validation**, **M8: Security Misconfiguration**, and **M9: Insecure Data Storage**.
+
+### Implemented Security Practices
+
+From the OWASP-related security practices required in the specification, Nimons360 implements the following:
+
+| Security Practice | Implementation |
+| :--- | :--- |
+| **Input validation** | The app validates important user inputs such as login fields, family creation form, family join code, favorite-location coordinates, and livestream comments. |
+| **Secure sensitive data storage** | Authentication tokens are stored using `EncryptedSharedPreferences`, so JWT tokens are encrypted at rest instead of being stored as plain text. |
+| **Secure connection** | The app communicates with backend services using HTTPS for REST API requests and WSS for real-time WebSocket tracking. |
+| **Safe error handling** | Several network and session errors are handled using controlled UI messages, without directly exposing sensitive internal details to users. |
+
+Based on these implementations, Nimons360 satisfies the required minimum of two security practices. In practice, the app implements more than two, especially secure token storage, secure network communication, input validation, and safer error handling.
+
+---
+
+### M4: Insufficient Input/Output Validation
+
+Nimons360 applies validation in several important client-side flows. Login fields are checked before submission, family names are trimmed and limited, join codes must follow the expected format, favorite-location coordinates are validated using valid latitude and longitude ranges, and livestream comments have length restrictions.
+
+These validations help prevent invalid or malformed input from being processed by the application UI and reduce the risk of unexpected behavior in client-side features.
+
+**Risk level:** Low
+
+---
+
+### M8: Security Misconfiguration
+
+Nimons360 uses secure communication channels by default. REST API requests are sent through HTTPS, while real-time tracking uses WSS. Authorization headers are also redacted from HTTP logs, and detailed HTTP body logging is limited to debug builds.
+
+The app also uses Android component configuration carefully, such as limiting unnecessary exposure of internal components and using modern Android SDK behavior that restricts unsafe cleartext traffic.
+
+**Risk level:** Low
+
+---
+
+### M9: Insecure Data Storage
+
+Nimons360 protects sensitive authentication data by storing JWT tokens using encrypted preferences. Passwords are not stored locally, and tokens are cleared during sign-out or when the session becomes invalid.
+
+The encrypted token storage is also excluded from backup, reducing the risk of sensitive authentication data being restored or copied unintentionally.
+
+**Risk level:** Low
+
+---
+
+### Summary
+
+| OWASP Category | Assessment | Risk |
+| :--- | :--- | :--- |
+| **M4: Input/Output Validation** | Important form and map-related inputs are validated on the client side. | Low |
+| **M8: Security Misconfiguration** | HTTPS/WSS, log redaction, and safer Android configuration are applied. | Low |
+| **M9: Insecure Data Storage** | Authentication tokens are encrypted and not stored as plain text. | Low |
+
+Overall, Nimons360 has implemented the required OWASP-related security practices for the assignment scope. The app applies input validation, protects authentication tokens, uses secure network connections, and handles several errors without exposing sensitive technical details.
 
 ---
 
