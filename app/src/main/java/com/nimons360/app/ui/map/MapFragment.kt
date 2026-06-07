@@ -46,6 +46,8 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
 import com.google.android.material.chip.Chip
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.search.SearchView
 import com.google.android.material.snackbar.Snackbar
 import com.nimons360.app.MainActivity
@@ -368,8 +370,6 @@ class MapFragment : Fragment() {
         if (isSearchVisible) {
             wasLongPressHintVisibleBeforeSearch = binding.cardLongPressHint.isVisible
             binding.fabRecenter.hide()
-            binding.fabAddLocation.hide()
-            binding.fabBroadcast.hide()
             binding.fabShareStory.hide()
             binding.cardLongPressHint.isVisible = false
             (activity as? MainActivity)?.setBottomChromeSuppressed(true)
@@ -377,8 +377,6 @@ class MapFragment : Fragment() {
         }
 
         binding.fabRecenter.show()
-        binding.fabAddLocation.show()
-        binding.fabBroadcast.show()
         binding.fabShareStory.show()
         (activity as? MainActivity)?.setBottomChromeSuppressed(false)
 
@@ -396,6 +394,7 @@ class MapFragment : Fragment() {
             override fun longPressHelper(p: GeoPoint?): Boolean {
                 p ?: return false
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                dismissHint()
                 openMarkLocationSheet(p.latitude, p.longitude, useCurrentLocation = false)
                 return true
             }
@@ -477,25 +476,23 @@ class MapFragment : Fragment() {
             }
         }
 
-        binding.fabAddLocation.setOnClickListener {
-            val loc = viewModel.currentGpsLocation
-            openMarkLocationSheet(
-                lat = loc?.latitude ?: 0.0,
-                lng = loc?.longitude ?: 0.0,
-                useCurrentLocation = true,
-            )
-        }
+        binding.fabShareStory.setOnClickListener { showShareStoryConfirmDialog() }
+    }
 
-        binding.fabBroadcast.setOnClickListener {
-            val selectedId = viewModel.selectedFamilyId.value
-            if (selectedId != null) {
-                openBroadcastSheet(selectedId)
-            } else {
-                showFamilyPickerDialog()
+    private fun showShareStoryConfirmDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_share_story_confirm, null)
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setView(dialogView)
+            .create()
+        dialog.setOnShowListener { (dialogView.parent as? View)?.setPadding(0, 0, 0, 0) }
+        dialogView.findViewById<MaterialButton>(R.id.btn_cancel_share_story)
+            .setOnClickListener { dialog.dismiss() }
+        dialogView.findViewById<MaterialButton>(R.id.btn_confirm_share_story)
+            .setOnClickListener {
+                dialog.dismiss()
+                captureMapAndShareToInstagram()
             }
-        }
-
-        binding.fabShareStory.setOnClickListener { captureMapAndShareToInstagram() }
+        dialog.show()
     }
 
     private fun captureMapAndShareToInstagram() {
@@ -549,28 +546,6 @@ class MapFragment : Fragment() {
         }
     }
 
-    private fun showFamilyPickerDialog() {
-        val families = viewModel.myFamilies.value
-        if (families.isEmpty()) {
-            Snackbar.make(binding.root, "You are not a member of any family", Snackbar.LENGTH_SHORT).show()
-            return
-        }
-
-        val names = families.map { it.name }.toTypedArray()
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Broadcast to Family")
-            .setItems(names) { _, which ->
-                openBroadcastSheet(families[which].id)
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun openBroadcastSheet(familyId: Int) {
-        SendNotificationBottomSheetFragment.newBroadcastInstance(familyId)
-            .show(childFragmentManager, SendNotificationBottomSheetFragment.TAG)
-    }
-
     private fun openMarkLocationSheet(lat: Double, lng: Double, useCurrentLocation: Boolean) {
         val mediaPerms = buildList {
             add(Manifest.permission.CAMERA)
@@ -603,11 +578,11 @@ class MapFragment : Fragment() {
         if (prefs.getBoolean(KEY_LONG_PRESS_HINT_SHOWN, false)) return
 
         binding.cardLongPressHint.isVisible = true
-        binding.cardLongPressHint.postDelayed({ dismissHint() }, 4000)
-        binding.btnDismissHint.setOnClickListener { dismissHint() }
+        binding.cardLongPressHint.postDelayed({ hideHint() }, 4000)
+        binding.btnDismissHint.setOnClickListener { hideHint() }
     }
 
-    private fun dismissHint() {
+    private fun hideHint() {
         if (!isAdded || _binding == null) return
         binding.cardLongPressHint.animate()
             .alpha(0f)
@@ -616,6 +591,11 @@ class MapFragment : Fragment() {
                 if (_binding != null) binding.cardLongPressHint.isVisible = false
             }
             .start()
+    }
+
+    private fun dismissHint() {
+        hideHint()
+        if (!isAdded) return
         requireContext()
             .getSharedPreferences(MAP_PREFS_NAME, Context.MODE_PRIVATE)
             .edit()

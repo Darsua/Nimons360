@@ -102,6 +102,24 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- Shared families: horizontal scrollable chips -->
+    <HorizontalScrollView
+        android:id="@+id/hsv_shared_families"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginTop="10dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chip_group_shared_families"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:chipSpacingHorizontal="4dp" />
+
+    </HorizontalScrollView>
+
     <!-- Divider -->
     <View
         android:layout_width="match_parent"
@@ -111,14 +129,13 @@
         android:layout_marginBottom="16dp"
         android:background="@color/surface_container_high" />
 
-    <!-- Info grid -->
+    <!-- Stats grid -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="24dp"
         android:orientation="vertical">
 
-        <!-- Location -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -145,7 +162,6 @@
                 tools:text="−6.89150, 107.61070" />
         </LinearLayout>
 
-        <!-- Battery -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -172,7 +188,6 @@
                 tools:text="85% · Charging" />
         </LinearLayout>
 
-        <!-- Internet -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -198,18 +213,167 @@
                 tools:text="Wi-Fi" />
         </LinearLayout>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_send_greeting"
+    </LinearLayout>
+
+    <!-- Greeting section — hidden when viewing self -->
+    <LinearLayout
+        android:id="@+id/group_greeting_section"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginTop="24dp"
+        android:orientation="vertical"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <!-- Section title -->
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="Send Greeting"
+            android:layout_marginBottom="14dp"
+            android:text="@string/map_send_a_greeting"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:textColor="@color/on_surface"
+            android:fontFamily="@font/plus_jakarta_sans" />
+
+        <!-- Quick Greeting label -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/map_quick_greeting"
+            android:textSize="11sp"
+            android:letterSpacing="0.08"
+            android:textColor="@color/on_surface_variant"
+            android:fontFamily="@font/be_vietnam_pro_regular" />
+
+        <!-- Greeting card — clickable, sends quick greeting -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/card_quick_greeting"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp"
+            android:clickable="true"
+            android:focusable="true"
+            app:cardBackgroundColor="@color/secondary_container"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="0dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="20dp"
+                android:paddingVertical="14dp">
+
+                <TextView
+                    android:id="@+id/tv_greeting_emoji"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="28sp"
+                    tools:text="🌅" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="16dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tv_greeting_period_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="11sp"
+                        android:letterSpacing="0.04"
+                        android:textColor="@color/on_secondary_container"
+                        android:fontFamily="@font/be_vietnam_pro_regular"
+                        tools:text="MORNING · 9:41 AM" />
+
+                    <TextView
+                        android:id="@+id/tv_greeting_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/primary"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        tools:text="Good Morning!" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/map_greeting_auto_selected"
+                        android:textSize="12sp"
+                        android:textColor="@color/on_secondary_container"
+                        android:fontFamily="@font/be_vietnam_pro_regular" />
+
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Custom Greeting label -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/map_custom_greeting"
+            android:textSize="11sp"
+            android:letterSpacing="0.08"
+            android:textColor="@color/on_surface_variant"
+            android:fontFamily="@font/be_vietnam_pro_regular" />
+
+        <!-- Custom message input -->
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:hint="@string/map_greeting_hint"
+            app:boxStrokeColor="@color/outline_variant"
+            app:boxStrokeWidth="1dp"
+            app:boxCornerRadiusTopStart="8dp"
+            app:boxCornerRadiusTopEnd="8dp"
+            app:boxCornerRadiusBottomStart="8dp"
+            app:boxCornerRadiusBottomEnd="8dp">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/et_custom_message"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minLines="3"
+                android:gravity="top|start"
+                android:inputType="textMultiLine|textCapSentences" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- Send message -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_send_custom"
+            style="@style/Widget.Nimons360.Button"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/bg_primary_cta"
+            android:text="@string/map_send_custom_greeting"
+            android:textColor="@color/on_primary"
             android:textAllCaps="false"
             android:fontFamily="@font/be_vietnam_pro_semibold"
-            app:icon="@drawable/ic_notifications"
-            app:cornerRadius="16dp"
-            android:visibility="gone"
-            tools:visibility="visible" />
+            app:backgroundTint="@null" />
+
     </LinearLayout>
+
+    <!-- Close — always visible -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_close_sheet"
+        style="@style/Widget.Nimons360.Button.Tertiary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="24dp"
+        android:text="@string/close"
+        android:textAllCaps="false" />
 
 </LinearLayout>

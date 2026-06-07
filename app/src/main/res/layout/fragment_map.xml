@@ -185,15 +185,15 @@
         android:id="@+id/card_long_press_hint"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="16dp"
+        android:layout_marginStart="16dp"
         android:layout_marginBottom="16dp"
         android:elevation="8dp"
         android:visibility="gone"
         app:cardBackgroundColor="@color/surface_container_lowest"
         app:cardCornerRadius="48dp"
         app:strokeWidth="0dp"
-        app:layout_constraintBottom_toTopOf="@id/fab_add_location"
-        app:layout_constraintEnd_toEndOf="parent">
+        app:layout_constraintBottom_toTopOf="@id/fab_recenter"
+        app:layout_constraintStart_toStartOf="parent">
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -234,16 +234,15 @@
         android:id="@+id/fab_share_story"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginBottom="96dp"
+        android:layout_marginBottom="12dp"
         android:backgroundTint="@color/surface_container_lowest"
         android:contentDescription="@string/map_share_story"
         android:src="@drawable/ic_share_story"
         app:elevation="8dp"
         app:tint="@color/primary"
         app:fabSize="mini"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
+        app:layout_constraintBottom_toTopOf="@id/fab_recenter"
+        app:layout_constraintEnd_toEndOf="@id/fab_recenter" />
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab_recenter"
@@ -259,32 +258,5 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fab_broadcast"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp"
-        android:backgroundTint="@color/surface_container_lowest"
-        android:contentDescription="@string/broadcast_notification"
-        android:src="@drawable/ic_notifications"
-        app:elevation="8dp"
-        app:tint="@color/primary"
-        app:fabSize="mini"
-        app:layout_constraintBottom_toTopOf="@id/fab_add_location"
-        app:layout_constraintEnd_toEndOf="@id/fab_add_location" />
-
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fab_add_location"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp"
-        android:backgroundTint="@color/surface_container_lowest"
-        android:contentDescription="@string/map_save_location"
-        android:src="@drawable/ic_favorite"
-        app:elevation="8dp"
-        app:tint="@color/primary"
-        app:fabSize="mini"
-        app:layout_constraintBottom_toTopOf="@id/fab_recenter"
-        app:layout_constraintEnd_toEndOf="@id/fab_recenter" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

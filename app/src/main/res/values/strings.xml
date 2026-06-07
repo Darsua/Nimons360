@@ -107,6 +107,15 @@
     <string name="map_no_search_items">No members or saved locations available</string>
 
 
+    <string name="map_greeting_custom">Custom message...</string>
+    <string name="map_greeting_hint">Type a message...</string>
+    <string name="send">Send</string>
+    <string name="close">Close</string>
+    <string name="map_send_a_greeting">Send a Greeting</string>
+    <string name="map_quick_greeting">QUICK GREETING</string>
+    <string name="map_custom_greeting">CUSTOM MESSAGE</string>
+    <string name="map_greeting_auto_selected">Auto-selected based on current time</string>
+    <string name="map_send_custom_greeting">Send Message</string>
     <string name="map_location_sharing_off">Your location is hidden from others</string>
     <string name="map_gps_off_message">Location is off — turn on to appear on the map</string>
     <string name="map_gps_paused_message">Location paused · showing last known position</string>
@@ -275,7 +284,9 @@
     <string name="facebook_app_id">2066272910595909</string>
     <string name="fb_login_protocol_scheme">fb2066272910595909</string>
     <string name="map_share_story">Share to Instagram Story</string>
+    <string name="map_share_story_confirm_message">A screenshot of your current map view will be shared as an Instagram Story.</string>
     <string name="map_share_story_not_installed">Instagram is not installed</string>
+    <string name="share">Share</string>
 
     <!-- Deep Link Join -->
     <string name="deep_link_join_title">Join family?</string>

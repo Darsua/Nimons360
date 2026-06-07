@@ -3,7 +3,7 @@
     android:layout_width="80dp"
     android:layout_height="80dp"
     android:layout_marginEnd="8dp"
-    android:background="@drawable/bg_photo_thumb"
+    android:background="@drawable/bg_photo_add"
     android:clickable="true"
     android:focusable="true"
     android:foreground="?attr/selectableItemBackgroundBorderless">

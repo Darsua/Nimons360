@@ -15,6 +15,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.widget.doOnTextChanged
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -166,6 +167,11 @@ class MarkLocationBottomSheet : BottomSheetDialogFragment() {
         binding.btnClose.setOnClickListener { dismiss() }
 
         updatePhotoCounter()
+
+        binding.etDescription.doOnTextChanged { text, _, _, _ ->
+            binding.tvDescriptionCount.text = "${text?.length ?: 0}/200"
+        }
+        binding.tvDescriptionCount.text = "${binding.etDescription.text?.length ?: 0}/200"
     }
 
     private fun setupPhotoRecycler() {
