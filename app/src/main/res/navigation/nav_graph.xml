@@ -39,7 +39,16 @@
     <fragment
         android:id="@+id/profileFragment"
         android:name="com.nimons360.app.ui.profile.ProfileFragment"
-        android:label="Profile" />
+        android:label="Profile">
+        <action
+            android:id="@+id/action_profileFragment_to_analyticsFragment"
+            app:destination="@id/analyticsFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/analyticsFragment"
+        android:name="com.nimons360.app.ui.analytics.AnalyticsFragment"
+        android:label="Analytics" />
 
     <fragment
         android:id="@+id/familyDetailFragment"
