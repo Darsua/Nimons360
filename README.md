@@ -1,13 +1,13 @@
 # Nimons360
 
-> This repository contains only the Android client for Nimons360. The backend services are maintained in a [Labpro's repository](https://github.com/Labpro-22/if3210-backend-2026), while the livestreaming infrastructure (LiveKit) is self hosted [this repository](https://github.com/l0stplains/nimons360-livekit-infra)
+> This repository contains only the Android client for Nimons360. The backend services are maintained in [Labpro's repository](https://github.com/Labpro-22/if3210-backend-2026), while the livestreaming infrastructure (LiveKit) is self-hosted in [this repository](https://github.com/l0stplains/nimons360-livekit-infra)
 
 <p align="center">
   <img width="1280" src="/docs/banner.png" alt="Nimons360 Banner">
 </p>
 
 <p align="center">
-<a href="https://github.com/Labpro-22/ms1-k01-ctf/releases">Releases [Download APK]</a>
+<a href="https://github.com/Darsua/Nimons360/releases">Releases [Download APK]</a>
   ·
 <a href="/openapi.yml">OpenAPI Specs</a>
     ·
@@ -200,21 +200,21 @@ The Milestone 1 screenshots use the filenames already present in `/screenshots`.
 #### Extended Map Locations
 | Mark Location | Location Detail |
 | :---: | :---: |
-| <img src="/screenshots/map-mark-location.png" width="250px"> | <img src="/screenshots/map-location-detail.png" width="250px"> |
+| <img src="/screenshots/map-mark-location.jpeg" width="250px"> | <img src="/screenshots/map-location-detail.jpeg" width="250px"> |
 | **Edit Location** | **Photo Preview** |
-| <img src="/screenshots/map-location-edit.png" width="250px"> | <img src="/screenshots/map-location-photo-preview.png" width="250px"> |
+| <img src="/screenshots/map-location-edit.jpeg" width="250px"> | <img src="/screenshots/map-location-photo-preview.jpeg" width="250px"> |
 
 #### Notifications & Greetings
 | Family Broadcast | Member Greeting | Notification Preference |
 | :---: | :---: | :---: |
-| <img src="/screenshots/notification-family-broadcast.png" width="250px"> | <img src="/screenshots/notification-member-greeting.png" width="250px"> | <img src="/screenshots/notification-preference.png" width="250px"> |
-| **Foreground Notification** | **Quick Greeting Card** | **Map Greeting Sheet** |
-| <img src="/screenshots/notification-foreground.png" width="250px"> | <img src="/screenshots/notification-quick-greeting.png" width="250px"> | <img src="/screenshots/map-member-greeting.png" width="250px"> |
+| <img src="/screenshots/broadcast-family.jpeg" width="250px"> | <img src="/screenshots/broadcast-greeting.jpeg" width="250px"> | <img src="/screenshots/notification-preference.jpeg" width="250px"> |
+| **Foreground Notification** | **Map Greeting Sheet** |
+| <img src="/screenshots/notification+foreground.jpeg" width="250px"> | <img src="/screenshots/broadcast-map-greeting.jpeg" width="250px"> |
 
 #### Profile & Family Sharing
-| Profile Photo Upload | Share Family Link | Share Family QR |
-| :---: | :---: | :---: |
-| <img src="/screenshots/profile-photo-upload.png" width="250px"> | <img src="/screenshots/family-share-link.png" width="250px"> | <img src="/screenshots/family-share-qr.png" width="250px"> |
+| Profile View (New) | Profile Photo Upload | Share Family Link | Share Family QR |
+| :---: | :---: | :---: | :---: |
+| <img src="/screenshots/profil-view-new.jpeg" width="250px"> | <img src="/screenshots/profile-photo-upload.png" width="250px"> | <img src="/screenshots/family-share-link.png" width="250px"> | <img src="/screenshots/family-share-qr.png" width="250px"> |
 
 #### Responsive
 | Login Landscape | Home Landscape | Families Landscape |
@@ -228,7 +228,7 @@ The Milestone 1 screenshots use the filenames already present in `/screenshots`.
 #### Story Sharing
 | Share Story Confirmation | Instagram Story Composer |
 | :---: | :---: |
-| <img src="/screenshots/map-share-story-confirm.png" width="250px"> | <img src="/screenshots/map-share-instagram-story.png" width="250px"> |
+| <img src="/screenshots/map-share-story-confirm.jpeg" width="250px"> | <img src="/screenshots/map-share-instagram-story.jpeg" width="250px"> |
 
 #### Analytics
 | Analytics Overview | Analytics Distance Chart | Analytics CSV Export |
@@ -341,11 +341,11 @@ If the provided Labpro server is down, you can host the backend locally using [t
 
 <div align="right">(<a href="#table-of-contents">back to top</a>)</div>  
 
-| NIM | Name | Preparation (Hours) | Work (Hours) |
-| :--- | :--- | :---: | :---: |
-| 13523002 | Refki Alfarizi | 14 | 54 |
-| 13523004 | Razi Rachman Widyadhana | 8 | 30 |
-| 13523061 | Darrel Adinarya Sunanda | 6 | 26 |
+| NIM | Name | M1 Preparation (Hours) | M1 Work (Hours) | M2 Preparation (Hours) | M2 Work (Hours) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| 13523002 | Refki Alfarizi | 14 | 54 | 16 | 58 |
+| 13523004 | Razi Rachman Widyadhana | 8 | 30 | 8 | 51 |
+| 13523061 | Darrel Adinarya Sunanda | 6 | 26 | 6 | 43 |
 ---
 
 <p align="center">

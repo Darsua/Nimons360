@@ -9,3 +9,6 @@
 .cxx
 local.properties
 .kotlingradle/gradle-daemon-jvm.properties
+
+# Sensitive Firebase/Google config
+app/google-services.json
