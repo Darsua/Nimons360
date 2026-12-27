@@ -97,7 +97,7 @@ This project is a native Android application built with Kotlin and structured ar
 | **Jetpack Compose & Material 3** | Modern, declarative UI toolkit used for building responsive and beautiful native Android interfaces. |
 | **AndroidX Navigation** | Handles in-app routing, transitions, and passing safe arguments between screens/fragments. |
 | **Hilt (Dagger)** | Dependency injection framework to simplify architecture and manage application-wide dependencies. |
-| **Room** | SQLite abstraction layer for robust local database storage, used to save offline data like pinned families and favorite locations. |
+| **Room** | SQLite abstraction layer for local database storage, used to save offline data like pinned families and favorite locations. |
 | **Retrofit & OkHttp** | Type-safe HTTP client and network interceptors for executing REST API requests and handling WebSockets. |
 | **Moshi** | Modern JSON serialization/deserialization library for Kotlin to easily parse API payloads. |
 | **Kotlin Coroutines** | Asynchronous programming design pattern for smoothly handling background tasks, network calls, and data streams. |
